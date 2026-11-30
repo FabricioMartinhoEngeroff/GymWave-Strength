@@ -133,11 +133,11 @@ describe("TreinoSessao — protocolo com sessões próprias", () => {
     });
   });
 
-  it("cluster com 2 válidas (seu treino) continua com Série 1 e Série 2 de 4 blocos", () => {
+  it("cluster com 2 válidas (seu treino) continua com Série 1 e Série 2 de 3 blocos", () => {
     render(<TreinoSessao />);
     fireEvent.click(screen.getByRole("button", { name: "Upper A" }));
     fireEvent.click(screen.getByText("Cluster Set"));
-    expect(screen.getAllByLabelText(/Série 1 bloco \d+ kg/)).toHaveLength(4);
+    expect(screen.getAllByLabelText(/Série 1 bloco \d+ kg/)).toHaveLength(3);
     expect(screen.getByRole("button", { name: "Série 2" })).toBeInTheDocument();
   });
 });

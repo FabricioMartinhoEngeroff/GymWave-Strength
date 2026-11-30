@@ -93,4 +93,36 @@ describe("UltimoTreinoPanel", () => {
     expect(screen.getByText(/2 série\(s\)/)).toHaveStyle({ color: "#6b7280" });
     expect(screen.getByText(/ombro ok/)).toHaveStyle({ color: "#6b7280" });
   });
+
+  describe("Cluster Set: leitura compacta e blocos (RG17)", () => {
+    const CLUSTER: RegistroExercicio = {
+      ...ULTIMO, topSetKg: 0, topSetReps: 0, backoffKg: 0, backoffReps: 0, topSetRpe: undefined, obs: undefined,
+      tecnica: "RP", clusterRpe: 9,
+      clusterSeries: [{ kg: 16, reps: 3 }, { kg: 16, reps: 3 }, { kg: 16, reps: 3 }],
+    };
+
+    it("leitura da série com o esforço, depois uma linha por bloco", () => {
+      render(<UltimoTreinoPanel ultimo={CLUSTER} avisos={[]} />);
+      expect(painel()).toHaveTextContent(
+        /Cluster S1\s*3\+3\+3 = 9 reps · 16 kg · 144 kg·reps · RPE 9 · RIR 1\s*B1\s*16kg × 3 reps\s*B2\s*16kg × 3 reps\s*B3\s*16kg × 3 reps/,
+      );
+    });
+
+    it("cada série cluster conta 1 série; volume soma os blocos", () => {
+      render(<UltimoTreinoPanel ultimo={{ ...CLUSTER, clusterSeries2: [{ kg: 16, reps: 3 }, { kg: 16, reps: 2 }, { kg: 16, reps: 2 }] }} avisos={[]} />);
+      expect(painel()).toHaveTextContent("Cluster S2");
+      expect(painel()).toHaveTextContent("3+2+2 = 7 reps · 16 kg · 112 kg·reps");
+      expect(painel()).toHaveTextContent("2 série(s) · volume 256 kg·reps");
+    });
+
+    it("registro antigo com 4 blocos e bloco zerado", () => {
+      render(<UltimoTreinoPanel ultimo={{
+        ...CLUSTER, clusterRpe: undefined,
+        clusterSeries: [{ kg: 100, reps: 3 }, { kg: 0, reps: 0 }, { kg: 100, reps: 2 }, { kg: 100, reps: 2 }],
+      }} avisos={[]} />);
+      expect(painel()).toHaveTextContent("Cluster S13+2+2 = 7 reps · 100 kg · 700 kg·reps");
+      expect(painel()).not.toHaveTextContent("B4");
+      expect(painel()).toHaveTextContent("1 série(s) · volume 700 kg·reps");
+    });
+  });
 });

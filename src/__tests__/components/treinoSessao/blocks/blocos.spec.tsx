@@ -62,6 +62,83 @@ describe("Blocos da sessão", () => {
     expect(onChange).toHaveBeenCalledWith({ clusterSeries: [{ kg: "", reps: "" }, { kg: "80", reps: "" }] });
   });
 
+  describe("ClusterBlock dinâmico (RG16)", () => {
+    const sug = (kg: string, reps = "") => ({ kg, reps, kgSugerido: true as const });
+    const cluster = (over: Partial<ExerciseState> = {}) => {
+      const onChange = vi.fn();
+      render(<ClusterBlock {...escala} ex={EX} state={estado({ tecnica: "RP", clusterSeries: blocosVazios(3), clusterSeries2: blocosVazios(3), ...over })} aviso={false}
+        onChange={onChange} onAbrirSerie={vi.fn()} onFinalizarSerie1={vi.fn()} onConfirmar={vi.fn()} />);
+      return onChange;
+    };
+
+    it("+ bloco acrescenta um bloco vazio", () => {
+      const onChange = cluster();
+      fireEvent.click(screen.getByRole("button", { name: "+ bloco" }));
+      expect(onChange).toHaveBeenCalledWith({ clusterSeries: blocosVazios(4) });
+    });
+
+    it("com 6 blocos o + bloco some", () => {
+      cluster({ clusterSeries: blocosVazios(6) });
+      expect(screen.queryByRole("button", { name: "+ bloco" })).toBeNull();
+    });
+
+    it("× só nos blocos vazios e nunca no único bloco", () => {
+      const onChange = cluster({ clusterSeries: [{ kg: "16", reps: "3" }, { kg: "", reps: "" }, sug("16")] });
+      expect(screen.queryByRole("button", { name: "Remover bloco 1" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Remover bloco 3" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Remover bloco 2" }));
+      expect(onChange).toHaveBeenCalledWith({ clusterSeries: [{ kg: "16", reps: "3" }, sug("16")] });
+    });
+
+    it("único bloco não tem ×", () => {
+      cluster({ clusterSeries: blocosVazios(1) });
+      expect(screen.queryByRole("button", { name: /Remover bloco/ })).toBeNull();
+    });
+
+    it("peso do Bloco 1 vai como sugestão para os blocos seguintes", () => {
+      const onChange = cluster();
+      digitar(/Série 1 bloco 1 kg/, "16");
+      expect(onChange).toHaveBeenCalledWith({ clusterSeries: [{ kg: "16", reps: "" }, sug("16"), sug("16")] });
+    });
+
+    it("peso sugerido aparece com o indicador azul", () => {
+      cluster({ clusterSeries: [{ kg: "16", reps: "3" }, sug("16"), { kg: "14", reps: "" }] });
+      expect(screen.getByLabelText(/Série 1 bloco 1 kg/)).not.toHaveAttribute("data-suggestion");
+      expect(screen.getByLabelText(/Série 1 bloco 2 kg/)).toHaveAttribute("data-suggestion", "true");
+      expect(screen.getByLabelText(/Série 1 bloco 3 kg/)).not.toHaveAttribute("data-suggestion");
+    });
+
+    it("mostra a leitura da série", () => {
+      cluster({ clusterSeries: [{ kg: "16", reps: "3" }, sug("16", "3"), sug("16", "3")] });
+      expect(screen.getByTestId("leitura-cluster")).toHaveTextContent("3+3+3 = 9 reps · 16 kg · 144 kg·reps");
+    });
+
+    it("sem bloco preenchido, sem leitura", () => {
+      cluster();
+      expect(screen.queryByTestId("leitura-cluster")).toBeNull();
+    });
+
+    it("Série 2 mostra também o Geral", () => {
+      cluster({
+        clusterActiveSerie: 2,
+        clusterSeries: [{ kg: "16", reps: "3" }, { kg: "16", reps: "3" }, { kg: "16", reps: "3" }],
+        clusterSeries2: [{ kg: "16", reps: "3" }, { kg: "16", reps: "2" }, { kg: "16", reps: "2" }],
+      });
+      expect(screen.getByTestId("leitura-cluster")).toHaveTextContent("3+2+2 = 7 reps · 16 kg · 112 kg·reps · Geral: 256 kg·reps");
+    });
+
+    it("confirmado: leitura de cada série e os blocos", () => {
+      cluster({
+        tecnicaConfirmed: true, clusterRpe: 9, clusterRpe2: 9,
+        clusterSeries: [{ kg: "16", reps: "3" }, { kg: "", reps: "" }, { kg: "16", reps: "3" }],
+        clusterSeries2: [{ kg: "16", reps: "3" }, { kg: "16", reps: "2" }, { kg: "16", reps: "2" }],
+      });
+      expect(screen.getByText(/S1 · 3\+3 = 6 reps · 16 kg · 96 kg·reps/)).toBeInTheDocument();
+      expect(screen.getByText(/S2 · 3\+2\+2 = 7 reps · 16 kg · 112 kg·reps/)).toBeInTheDocument();
+      expect(screen.getAllByText(/B2: 16kg × /)).toHaveLength(2);
+    });
+  });
+
   it("DeloadBlock: aviso e apenas o Top Set 1", () => {
     render(<DeloadBlock {...escala} ex={EX} state={estado({ isDeload: true, topSetConfirmed: true })} aviso={false} onChange={vi.fn()} onConfirmar={vi.fn()} onEditar={vi.fn()} />);
     expect(screen.getByText(/Deload — apenas 1 série válida/)).toBeInTheDocument();

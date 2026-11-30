@@ -952,7 +952,7 @@ describe("TreinoSessao — Fluxo Saizen Top Set + Back-off", () => {
 
   // ── Técnica Cluster Set (2 séries) ──────────────────────────────────────
 
-  describe("Tecnica Cluster Set — 2 series de 4 blocos", () => {
+  describe("Tecnica Cluster Set — 2 series em blocos dinamicos (RG16)", () => {
     /** Preenche o Bloco n da série ativa. */
     function preencherBloco(n: number, kg: string, reps: string) {
       fireEvent.change(screen.getByLabelText(new RegExp(`Bloco ${n} kg`, "i")), { target: { value: kg } });
@@ -965,7 +965,7 @@ describe("TreinoSessao — Fluxo Saizen Top Set + Back-off", () => {
       expect(screen.getByRole("button", { name: "Cluster Set" })).toBeInTheDocument();
     });
 
-    it("ao ativar Cluster Set exibe exatamente 4 blocos e oculta campos Top Set e Back-off", () => {
+    it("ao ativar Cluster Set exibe 3 blocos e oculta campos Top Set e Back-off", () => {
       renderFresh();
       selecionarSessao("Upper A");
       fireEvent.click(screen.getByRole("button", { name: "Cluster Set" }));
@@ -973,8 +973,7 @@ describe("TreinoSessao — Fluxo Saizen Top Set + Back-off", () => {
       expect(screen.getByText("Bloco 1")).toBeInTheDocument();
       expect(screen.getByText("Bloco 2")).toBeInTheDocument();
       expect(screen.getByText("Bloco 3")).toBeInTheDocument();
-      expect(screen.getByText("Bloco 4")).toBeInTheDocument();
-      expect(screen.queryByText("Bloco 5")).not.toBeInTheDocument();
+      expect(screen.queryByText("Bloco 4")).not.toBeInTheDocument();
       expect(screen.queryByLabelText(/Top Set 1 kg/i)).not.toBeInTheDocument();
       expect(screen.queryByLabelText(/Top Set 2 kg/i)).not.toBeInTheDocument();
     });
@@ -988,24 +987,42 @@ describe("TreinoSessao — Fluxo Saizen Top Set + Back-off", () => {
       expect(screen.getByRole("button", { name: "Série 2" })).toBeInTheDocument();
     });
 
-    it("Blocos 1 a 4 tem campos de peso e reps acessiveis", () => {
+    it("Blocos 1 a 3 tem campos de peso e reps acessiveis", () => {
       renderFresh();
       selecionarSessao("Upper A");
       fireEvent.click(screen.getByRole("button", { name: "Cluster Set" }));
 
       expect(screen.getByLabelText(/Bloco 1 kg/i)).toBeInTheDocument();
       expect(screen.getByLabelText(/Bloco 1 reps/i)).toBeInTheDocument();
-      expect(screen.getByLabelText(/Bloco 4 kg/i)).toBeInTheDocument();
-      expect(screen.getByLabelText(/Bloco 4 reps/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/Bloco 3 kg/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/Bloco 3 reps/i)).toBeInTheDocument();
     });
 
-    it("Bloco 5 nao existe apos ativar Cluster Set", () => {
+    it("+ bloco vai ate 6; x remove bloco vazio", () => {
       renderFresh();
       selecionarSessao("Upper A");
       fireEvent.click(screen.getByRole("button", { name: "Cluster Set" }));
 
-      expect(screen.queryByLabelText(/Bloco 5 kg/i)).not.toBeInTheDocument();
-      expect(screen.queryByLabelText(/Bloco 5 reps/i)).not.toBeInTheDocument();
+      for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole("button", { name: "+ bloco" }));
+      expect(screen.getByLabelText(/Bloco 6 kg/i)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "+ bloco" })).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Remover bloco 6" }));
+      expect(screen.queryByLabelText(/Bloco 6 kg/i)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "+ bloco" })).toBeInTheDocument();
+    });
+
+    it("peso do Bloco 1 sugerido nos seguintes e leitura 3+3+3 = 9 reps", () => {
+      renderFresh();
+      selecionarSessao("Upper A");
+      fireEvent.click(screen.getByRole("button", { name: "Cluster Set" }));
+
+      fireEvent.change(screen.getByLabelText(/Bloco 1 kg/i), { target: { value: "16" } });
+      expect(screen.getByLabelText(/Bloco 2 kg/i)).toHaveValue(16);
+      expect(screen.getByLabelText(/Bloco 3 kg/i)).toHaveAttribute("data-suggestion", "true");
+      ["1", "2", "3"].forEach((n) =>
+        fireEvent.change(screen.getByLabelText(new RegExp(`Bloco ${n} reps`, "i")), { target: { value: "3" } }));
+      expect(screen.getByTestId("leitura-cluster")).toHaveTextContent("3+3+3 = 9 reps · 16 kg · 144 kg·reps");
     });
 
     it("finalizar Serie 1 sem dados exibe aviso de bloco obrigatorio", () => {
@@ -1029,9 +1046,9 @@ describe("TreinoSessao — Fluxo Saizen Top Set + Back-off", () => {
       preencherBloco(1, "90", "4");
       fireEvent.click(screen.getByText("Confirmar Cluster"));
 
-      expect(screen.getByText(/S1:/)).toBeInTheDocument();
+      expect(screen.getByText(/S1 · 5 = 5 reps · 100 kg · 500 kg·reps/)).toBeInTheDocument();
       expect(screen.getByText(/B1: 100kg × 5reps/i)).toBeInTheDocument();
-      expect(screen.getByText(/S2:/)).toBeInTheDocument();
+      expect(screen.getByText(/S2 · 4 = 4 reps · 90 kg · 360 kg·reps/)).toBeInTheDocument();
       expect(screen.getByText(/B1: 90kg × 4reps/i)).toBeInTheDocument();
     });
 
@@ -1064,6 +1081,7 @@ describe("TreinoSessao — Fluxo Saizen Top Set + Back-off", () => {
       fireEvent.click(screen.getByText("Próximo"));
       pularParaUltimo(12);
       fireEvent.click(screen.getByText("Ver Resumo"));
+      expect(screen.getByText(/Cluster S1 — 3\+2\+2 = 7 reps · 100 kg.*\|.*Cluster S2 — 3\+2 = 5 reps · 95 kg/)).toBeInTheDocument();
       fireEvent.click(screen.getByText("Confirmar e Salvar Treino"));
 
       const logbook = carregarLogbookCompleto();

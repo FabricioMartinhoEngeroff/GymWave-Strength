@@ -229,6 +229,23 @@ describe("useDadosTreino — Hook de dados para gráficos", () => {
       });
     });
 
+    it("Cluster Set: ponto no Bloco 1 e linhas com a soma das reps (EF_03 RG10.1)", async () => {
+      setLogbook([
+        {
+          ...BASE_LOGBOOK_REGISTRO, exercicio: "Agachamento", data: "01/06/2026", dataTs: new Date(2026, 5, 1).getTime(),
+          topSetKg: 0, topSetReps: 0, tecnica: "RP",
+          clusterSeries: [{ kg: 16, reps: 3 }, { kg: 0, reps: 0 }, { kg: 16, reps: 3 }, { kg: 16, reps: 3 }],
+          clusterSeries2: [{ kg: 16, reps: 3 }, { kg: 16, reps: 2 }, { kg: 16, reps: 2 }],
+        },
+        { ...BASE_LOGBOOK_REGISTRO, exercicio: "Agachamento", data: "08/06/2026", dataTs: new Date(2026, 5, 8).getTime(), topSetKg: 100, topSetReps: 5 },
+      ]);
+      const { result } = renderHook(() => useDadosTreino());
+      await waitFor(() => expect(result.current["Agachamento"]).toHaveLength(2));
+      const [cluster, normal] = result.current["Agachamento"]!;
+      expect(cluster).toMatchObject({ topSet: 16, cluster: ["Cluster S1 3+3+3 = 9 reps", "S2 3+2+2 = 7 reps"] });
+      expect(normal?.cluster).toBeUndefined();
+    });
+
     it("ignora blocos do clusterSeries com kg ou reps zerados", async () => {
       setLogbook([
         {

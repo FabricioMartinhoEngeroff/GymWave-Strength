@@ -29,6 +29,7 @@ import {
 
 import { NativeSelect } from "../ui/NativeSelect";
 import { carregarLogbookCompleto } from "../../utils/storage";
+import { linhasClusterTooltip } from "../../utils/cluster";
 import { rotuloEsforco } from "../../utils/esforco";
 import { getCutoffTs, TIME_INTERVAL_OPTIONS, type TimeInterval } from "../../utils/timeFilter";
 import { calcEpley, estimar1RM, extractReferenceBlock } from "../../utils/epleyCalc";
@@ -39,6 +40,11 @@ const BLUE = "#5470C6";
 const GREEN = "#16a34a";
 const RED = "#dc2626";
 const PURPLE = "#a78bfa";
+/** Azul do sistema: Cluster Set sem cor nova (RG10). */
+const AZUL_CLUSTER = "#2962FF";
+const AZUL_CLUSTER_TEXTO = "#93b4ff";
+
+const losango = (cx: number, cy: number, r: number) => `${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`;
 
 interface ChartPoint {
   ts: number;
@@ -52,6 +58,8 @@ interface ChartPoint {
   tecnica: "RP" | null;
   isPr: boolean;
   isDeload: boolean;
+  /** Linhas do tooltip quando a sessão foi em Cluster Set (vazio nas demais, RG10). */
+  cluster: string[];
 }
 
 function buildChartPoints(registros: RegistroExercicio[]): ChartPoint[] {
@@ -73,6 +81,7 @@ function buildChartPoints(registros: RegistroExercicio[]): ChartPoint[] {
         tecnica: r.tecnica ?? null,
         isPr: false,
         isDeload: r.isDeload ?? false,
+        cluster: r.tecnica === "RP" ? linhasClusterTooltip([r.clusterSeries, r.clusterSeries2]) : [],
       };
     })
     .filter((p): p is ChartPoint => p !== null)
@@ -97,7 +106,7 @@ function formatarTick(ts: number): string {
   return `${dia}/${mes}`;
 }
 
-function CustomTooltip({ active, payload }: TooltipContentProps<ValueType, NameType>) {
+export function TooltipPowerlift({ active, payload }: TooltipContentProps<ValueType, NameType>) {
   if (!active || !payload?.length) return null;
   const p = (payload[0] as Payload<ValueType, NameType>)?.payload as ChartPoint | undefined;
   if (!p) return null;
@@ -112,16 +121,18 @@ function CustomTooltip({ active, payload }: TooltipContentProps<ValueType, NameT
           1RM pelo RPE: {p.rm1RpeAproximado && "≈ "}{p.rm1Rpe.toFixed(2)} kg
         </p>
       )}
-      {p.tecnica && <p>Técnica: {p.tecnica}</p>}
+      {p.cluster.map((linha) => (
+        <p key={linha} style={{ color: AZUL_CLUSTER_TEXTO, fontWeight: 600 }}>{linha}</p>
+      ))}
       {p.isPr && <p style={{ color: GOLD, fontWeight: 700 }}>★ PR</p>}
       {p.isDeload && <p style={{ color: RED, fontWeight: 600 }}>⬇ Deload (1 série)</p>}
     </TooltipBox>
   );
 }
 
-// Custom dot renderer — highlights PR points
+// Ponto do gráfico: PR (RG7) prevalece sobre deload (RG8) e Cluster Set (RG10)
 interface CustomDotProps { cx?: number; cy?: number; payload?: ChartPoint }
-function CustomDot({ cx, cy, payload }: CustomDotProps) {
+export function PontoPowerlift({ cx, cy, payload }: CustomDotProps) {
   if (!payload || cx === undefined || cy === undefined) return null;
   if (payload.isPr) {
     return (
@@ -135,6 +146,12 @@ function CustomDot({ cx, cy, payload }: CustomDotProps) {
     return (
       <circle key={`deload-dot-${payload.ts}`} cx={cx} cy={cy} r={5}
         fill="rgba(220,38,38,0.15)" stroke={RED} strokeWidth={1.5} />
+    );
+  }
+  if (payload.cluster.length > 0) {
+    return (
+      <polygon key={`cluster-dot-${payload.ts}`} data-testid="ponto-cluster" points={losango(cx, cy, 6)}
+        fill="rgba(41,98,255,0.15)" stroke={AZUL_CLUSTER} strokeWidth={1.5} />
     );
   }
   return <circle key={`dot-${payload.ts}`} cx={cx} cy={cy} r={3} fill={BLUE} />;
@@ -401,7 +418,7 @@ export const PowerliftingChart: React.FC = () => {
                       />
                     )}
 
-                    <Tooltip content={(props) => <CustomTooltip {...props} />} />
+                    <Tooltip content={(props) => <TooltipPowerlift {...props} />} />
 
                     <Line
                       yAxisId="rm1"
@@ -410,7 +427,7 @@ export const PowerliftingChart: React.FC = () => {
                       name="1RM Estimado (kg)"
                       stroke={BLUE}
                       strokeWidth={2.5}
-                      dot={CustomDot}
+                      dot={PontoPowerlift}
                       activeDot={{ r: 5 }}
                     />
                     <Line
@@ -427,6 +444,17 @@ export const PowerliftingChart: React.FC = () => {
                   </ComposedChart>
                 </ResponsiveContainer>
               </ChartBox>
+              {filteredPoints.some((p) => p.cluster.length > 0) && (
+                <p
+                  data-testid="legenda-cluster"
+                  style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, margin: "6px 0 0", fontSize: 12, color: AZUL_CLUSTER_TEXTO }}
+                >
+                  <svg width={12} height={12} aria-hidden>
+                    <polygon points={losango(6, 6, 5)} fill="rgba(41,98,255,0.15)" stroke={AZUL_CLUSTER} strokeWidth={1.5} />
+                  </svg>
+                  Cluster Set
+                </p>
+              )}
             </Panel>
           </PanelsGrid>
         )}

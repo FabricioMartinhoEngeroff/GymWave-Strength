@@ -54,13 +54,21 @@ Qualquer usuário autenticado possui acesso completo a esta tela.
   - **Não é referência:** o próximo treino abre com os valores do **último treino normal**, não com os do deload (RG5.1). A progressão (`progrediu`, peso anterior) também compara com o último treino normal.
   - **Gráficos:** sessões em deload são sempre diferenciadas — Gráficos (EF_03 RG10), Volume (EF_04 RG11) e Powerlifter (EF_07 RG8).
   - Ao desativar, o Top Set 2 volta com o peso e as repetições do último treino (RG6; sem histórico, espelha o Top Set 1). Deload é mutuamente exclusivo com Cluster Set.
-- **RG16** – **Técnica Cluster Set (2 séries de até 4 blocos):** ao ativar o chip **Cluster Set**, os blocos Top Set 1, Top Set 2 e Back-off somem e a técnica passa a registrar **duas séries cluster**, cada uma com até 4 blocos (peso + reps). A ideia é quebrar uma série longa em blocos/clusters (ex.: 10 reps → 3+2+2). Cada série é preenchida separadamente: primeiro a **Série 1**, depois o botão **"Finalizar Série 1 → Série 2"** avança para a **Série 2**, e o botão **"Confirmar Cluster"** conclui a técnica. Uma navegação de abas (**Série 1 / Série 2**) permite alternar entre elas; a aba concluída recebe ✓. Regras de contabilização (idênticas em gráficos e telas de Volume Load):
+- **RG16** – **Técnica Cluster Set (2 séries em blocos):** ao ativar o chip **Cluster Set**, os blocos Top Set 1, Top Set 2 e Back-off somem e a técnica passa a registrar **duas séries cluster**, cada uma quebrada em blocos (peso + reps) com pausa curta entre eles. A ideia é fazer em blocos o equivalente a **uma série direta** (ex.: elevação lateral com 16 kg, 3 blocos de 3 reps ≈ 9 reps seguidas). Cada série é preenchida separadamente: primeiro a **Série 1**, depois o botão **"Finalizar Série 1 → Série 2"** avança para a **Série 2**, e o botão **"Confirmar Cluster"** conclui a técnica. Uma navegação de abas (**Série 1 / Série 2**) permite alternar entre elas; a aba concluída recebe ✓.
+  - **Blocos dinâmicos:** cada série começa com **3 blocos vazios** (ou `clusterBlocos` do plano, RG16.1). O botão **"+ bloco"** acrescenta um bloco vazio no fim da série, até **6 blocos** (`MAX_BLOCOS_CLUSTER`). Um bloco **vazio** (sem peso e sem reps) pode ser removido pelo **×** ao lado do título; bloco com algum valor não tem ×, e a série nunca fica com menos de 1 bloco. As duas séries são independentes (a Série 1 pode ter 3 blocos e a Série 2, 4).
+  - **Peso sugerido nos blocos seguintes:** ao digitar o peso do **Bloco 1**, os blocos seguintes cujo peso o atleta ainda não digitou recebem esse peso como **sugestão** (indicador azul, como as demais sugestões, RG5.1). Continuam editáveis: digitar outro peso num bloco trava aquele bloco, que deixa de acompanhar o Bloco 1. Apagar o peso do Bloco 1 apaga as sugestões. Bloco novo ("+ bloco") já entra com a sugestão. Só o peso é sugerido; as reps nunca. Um bloco com peso sugerido e sem reps continua **vazio** para todas as regras (contagem, volume, confirmação, `[alteracoes_nao_salvas]`). A sugestão é só da tela: o registro grava `kg` e `reps` por bloco, como sempre.
+  - **Blocos vazios são ignorados:** bloco sem peso ou sem reps (RG24) não entra na soma, no volume nem na leitura, esteja no fim ou no meio da série (ex.: B1 3 reps, B2 vazio, B3 3 reps → `3+3 = 6 reps`). Também não é gravado.
+  - **Leitura da série:** abaixo dos blocos, cada série mostra em tempo real `[leitura_cluster]`: o **formato** dos blocos preenchidos, o **total de reps**, o **peso** e o **volume**. Ex.: `3+3+3 = 9 reps · 16 kg · 144 kg·reps`. Peso igual em todos os blocos → um valor (`16 kg`); pesos diferentes → do maior ao menor (`16–14 kg`). Sem bloco preenchido, a linha não aparece. Na Série 2 aparece também o **Geral** (soma do volume das duas séries).
+
+  Regras de contabilização (idênticas em gráficos e telas de Volume Load):
   - **Volume:** a soma de **todos os blocos das duas séries** (`Σ pesoN × repsN`) — todos os blocos somam como um só valor de volume.
-  - **Séries válidas:** cada série cluster **não-vazia** conta como **1 série válida** (portanto, no máximo **2** por exercício), independentemente de quantos blocos (3 ou 4) foram preenchidos em cada uma — não é 1 série por bloco.
+  - **Séries válidas:** cada série cluster **não-vazia** conta como **1 série válida** (portanto, no máximo **2** por exercício), independentemente de quantos blocos foram preenchidos em cada uma — não é 1 série por bloco. Ex.: 3 blocos de 3 reps = **9 reps e 1 série válida**.
+  - **Reps da série:** a soma das reps dos blocos preenchidos. É o número que os gráficos mostram (EF_03 RG10.1, EF_07 RG10).
   - **1RM / topSet (gráficos):** usa o **Bloco 1 da Série 1** (esforço mais fresco) como esforço máximo da sessão.
-  - Persistência: `tecnica: "RP"`, `clusterSeries` (Série 1) e `clusterSeries2` (Série 2, apenas quando preenchida). Registros antigos com só `clusterSeries` permanecem válidos (contam como 1 série).
-- **RG16.1** – **Cluster com número de blocos do plano:** quando a planilha descreve o cluster (ex.: *"24 reps em blocos de 4"*), o plano guarda `clusterBlocos` (24 ÷ 4 = **6 blocos**) e cada série mostra esse número de blocos no lugar dos 4 padrão. Sem essa informação, continuam 4 blocos.
-- **RG16.2** – **Cluster com 1 série válida:** se o exercício tem `seriesValidas = 1`, o Cluster Set tem **uma série só**: sem abas Série 1 / Série 2, sem "Finalizar Série 1 → Série 2" e sem "← Série 1". "Confirmar Cluster" exige ≥ 1 bloco válido apenas nessa série.
+  - **Persistência (sem mudança de formato):** `tecnica: "RP"`, `clusterSeries` (Série 1) e `clusterSeries2` (Série 2, apenas quando preenchida); em `registros`, uma série `cluster1`/`cluster2` por bloco preenchido (RG19). Não há chave nova nem migração. Registros antigos continuam válidos como estão: com 4 blocos, 6 blocos, só a Série 1 (conta como 1 série) ou com blocos zerados (ignorados).
+- **RG16.1** – **Cluster com número de blocos do plano:** quando a planilha descreve o cluster (ex.: *"24 reps em blocos de 4"*), o plano guarda `clusterBlocos` (24 ÷ 4 = **6 blocos**) e cada série **começa** com esse número de blocos no lugar dos 3 padrão. O atleta pode remover os vazios e, até 6, acrescentar outros (RG16). Se o plano pedir mais de 6, a série começa com o número do plano e o "+ bloco" não aparece. Sem essa informação, começam 3 blocos.
+- **RG16.2** – **Cluster com 1 série válida:** se o exercício tem `seriesValidas = 1`, o Cluster Set tem **uma série só**: sem abas Série 1 / Série 2, sem "Finalizar Série 1 → Série 2" e sem "← Série 1". "Confirmar Cluster" exige ≥ 1 bloco válido apenas nessa série. Blocos dinâmicos, peso sugerido e leitura (RG16) valem igual.
+- **RG16.3** – **Cluster por série (opção B escolhida; próxima tarefa, ainda não implementado):** cada série pode ser direta ou cluster, em qualquer combinação. Requisitos e cenários na seção 6. Até a implementação, o Cluster Set troca todas as séries do exercício, como descrito na RG16.
 - **RG18** – **1 série válida:** quando o plano define `seriesValidas = 1` (comum em protocolos de alta intensidade, ex.: *"1 série até a falha"*), o exercício termina no **Top Set 1**. O bloco Top Set 2 não aparece, "Próximo"/"Ver Resumo" não cobram o Top Set 2, o badge mostra **"1 válida"** e o registro salvo tem só a série `top1`, sem Top Set 2 vazio ou "fantasma".
 - **RG19** – **Histórico em lista de registros:** cada "Confirmar e Salvar Treino" grava **um registro novo por exercício** na chave `registros` do usuário. Registros anteriores nunca são sobrescritos, mesmo que o treino seja da mesma sessão.
   - *Motivo:* guardar todos os treinos permite ver a **evolução ou a regressão do volume** ao longo do tempo. Antes, um treino podia substituir o anterior.
@@ -71,7 +79,7 @@ Qualquer usuário autenticado possui acesso completo a esta tela.
   - O exercício é identificado pelo slug do catálogo (ex.: `puxador_frente_pegada_neutra`). Assim, nomes escritos de jeitos diferentes caem no mesmo histórico.
   - Cada registro também guarda o **nome legível** do exercício (`nome`, ex.: "Puxador frente pegada neutra"), na grafia do catálogo. *Motivo:* quem lê o JSON exportado (uma pessoa ou uma IA fazendo análise) entende qual é o exercício e consegue classificar o grupo muscular sem precisar do código do app. Registros antigos sem `nome` recebem o nome do catálogo na exportação.
   - Na primeira abertura após a mudança, o `logbook` antigo é convertido automaticamente para `registros`. Uma cópia do original fica em `logbook_v1_backup`.
-- **RG17** – **Painel "Último treino":** sempre que existe histórico do exercício no treino selecionado, o card exibe um painel com **todas as séries do último treino**, não só o Top Set 1. O painel lista, em ordem de execução, `Top Set 1`, `Top Set 2` e `Back-off` (ou, quando aquele treino foi em Cluster Set, cada bloco das duas séries: `Cluster S1 · B1`, `Cluster S1 · B2`, `Cluster S2 · B1`…), cada linha com peso × reps e, quando anotado, o esforço **nas duas escalas** (ex.: `100kg × 8 reps · RPE 8 · RIR 2`), seja qual for a escala escolhida na tela (RG20). Série sem esforço não mostra nenhuma das duas. Exibe também a data do treino, a contagem de séries, o volume total em kg·reps e a observação escrita naquele dia, quando houver. Séries com peso ou reps zerados são omitidas; um Top Set 1 registrado em Deload aparece como `Top Set 1 (deload)`. O painel é meramente informativo — serve para o atleta decidir entre subir a carga ou manter e buscar mais repetições — e traz **dentro dele** os avisos do exercício (RG29). O `[banner_pr]` (RG13) aparece acima do card.
+- **RG17** – **Painel "Último treino":** sempre que existe histórico do exercício no treino selecionado, o card exibe um painel com **todas as séries do último treino**, não só o Top Set 1. O painel lista, em ordem de execução, `Top Set 1`, `Top Set 2` e `Back-off` (ou, quando aquele treino foi em Cluster Set, cada série cluster com a **leitura compacta** `[leitura_cluster]` — ex.: `Cluster S1 · 3+3+3 = 9 reps · 16 kg · 144 kg·reps` — seguida das linhas de cada bloco: `B1`, `B2`, `B3`…; o esforço da série fica na linha da leitura), cada linha com peso × reps e, quando anotado, o esforço **nas duas escalas** (ex.: `100kg × 8 reps · RPE 8 · RIR 2`), seja qual for a escala escolhida na tela (RG20). Série sem esforço não mostra nenhuma das duas. Exibe também a data do treino, a contagem de séries, o volume total em kg·reps e a observação escrita naquele dia, quando houver. Séries com peso ou reps zerados são omitidas; um Top Set 1 registrado em Deload aparece como `Top Set 1 (deload)`. O painel é meramente informativo — serve para o atleta decidir entre subir a carga ou manter e buscar mais repetições — e traz **dentro dele** os avisos do exercício (RG29). O `[banner_pr]` (RG13) aparece acima do card.
   - **Sem histórico na sessão, ou sem série para listar:** havendo aviso, o card aparece só com o título e os avisos, sem data, séries, volume nem observação.
   - **Sem série e sem aviso:** o card não aparece.
 - **RG20** – **Esforço por série (RPE ou RIR):** cada série feita recebe o esforço percebido, ou seja, quão perto da falha ela foi.
@@ -217,23 +225,24 @@ Exibe por exercício:
 
 Chips **Cluster Set** (ícone de camadas) e **Deload** (ícone de bateria) aparecem acima do Top Set 1, sempre visíveis, sob o rótulo **Técnica**. São mutuamente exclusivos: ativar um desativa o outro.
 
-**Cluster Set (2 séries de até 4 blocos):** (ver RG16)
+**Cluster Set (2 séries em blocos):** (ver RG16)
 
 - Ao ativar: os blocos Top Set 1, Top Set 2 e Back-off somem; exibe a técnica com **duas séries cluster**.
 - Ao desativar: os blocos padrão voltam — Top Set 1 e Top Set 2 restaurados do último treino sem alteração (indicador azul, RG5.1) ou limpos se não houver histórico (o Top Set 2 então espelha o Top Set 1, RG6).
 - **Navegação Série 1 / Série 2:** abas no topo do bloco permitem alternar entre as séries; a aba concluída recebe ✓. Só é possível ir para a Série 2 depois de preencher ao menos 1 bloco válido na Série 1.
-- Cada série tem até 4 blocos (preencha 3 ou 4 — os vazios são ignorados):
+- Cada série começa com **3 blocos** (ou `clusterBlocos` do plano, RG16.1). Blocos vazios são ignorados:
 
-| Nº | Bloco | Campos | Obrig. |
+| Nº | Elemento | Campos / ação | Obrig. |
 |---|---|---|---|
-| 01 | Bloco 1 | Peso (kg) + Repetições | Ao menos 1 bloco por série |
-| 02 | Bloco 2 | Peso (kg) + Repetições | — |
-| 03 | Bloco 3 | Peso (kg) + Repetições | — |
-| 04 | Bloco 4 | Peso (kg) + Repetições | — |
+| 01 | Bloco 1 | Peso (kg) + Repetições | Ao menos 1 bloco válido por série |
+| 02 | Bloco 2…N | Peso (kg, sugerido pelo Bloco 1 com indicador azul) + Repetições | — |
+| 03 | × (no título do bloco) | Remove o bloco. Só em bloco vazio e quando a série tem mais de 1 bloco | — |
+| 04 | + bloco | Acrescenta um bloco vazio no fim. Some ao chegar a 6 blocos (`MAX_BLOCOS_CLUSTER`) | — |
+| 05 | Leitura da série | `[leitura_cluster]`, ex.: `3+3+3 = 9 reps · 16 kg · 144 kg·reps`. Na Série 2, também o **Geral** em kg·reps | — |
+| 06 | Esforço | Um por série (RG20) | Sim, se a série foi feita (RG27) |
 
-- Exibe **Total da série** em kg·reps em tempo real (`Σ pesoN × repsN`); na Série 2 exibe também o **Geral** (soma das duas séries).
-- **Fluxo de confirmação:** na Série 1, o botão **"Finalizar Série 1 → Série 2"** avança (exige ≥ 1 bloco válido na Série 1). Na Série 2, os botões **"← Série 1"** (voltar) e **"Confirmar Cluster"** (concluir) — o "Confirmar Cluster" exige ≥ 1 bloco válido em **cada** série. Se inválido, exibe aviso laranja com ⚠.
-- Após confirmação: exibe resumo das duas séries (S1: B1: Xkg × Nreps… / S2: B1: Xkg × Nreps…) e botão "Editar Técnica".
+- **Fluxo de confirmação:** na Série 1, o botão **"Finalizar Série 1 → Série 2"** avança (exige ≥ 1 bloco válido na Série 1). Na Série 2, os botões **"← Série 1"** (voltar) e **"Confirmar Cluster"** (concluir) — o "Confirmar Cluster" exige ≥ 1 bloco válido em **cada** série. Se inválido, exibe `[aviso_tecnica]`.
+- Após confirmação: exibe, por série, a leitura `[leitura_cluster]` e os blocos preenchidos (`S1 · 3+3+3 = 9 reps · 16 kg · 144 kg·reps` / `B1: 16kg × 3reps…`) e o botão "Editar Técnica".
 - **Contabilização (ver RG16):** volume registrado = soma de **todos** os blocos das duas séries; contagem = **1 série válida por série cluster não-vazia** (máx. 2), não por bloco.
 
 **Deload (1 série válida):**
@@ -334,7 +343,7 @@ Fica logo abaixo de peso e repetições de cada série (ver RG20).
 ### 4.11 Tela de Revisão (Pré-save)
 
 - Lista todos os exercícios com status (✓ concluído / ○ não preenchido / "Pulado").
-- Exibe dados resumidos: modo padrão → `Top 1: Xkg × Nreps · Top 2: Xkg × Nreps · Back-off: Xkg × Nreps`; modo técnica Cluster Set → `Cluster S1 — B1: Xkg × Nreps · B2: … | Cluster S2 — B1: Xkg × Nreps · …` (só as séries preenchidas); modo Deload → exibe `Top 1: Xkg × Nreps` seguido da etiqueta **"· Deload"** em cinza.
+- Exibe dados resumidos: modo padrão → `Top 1: Xkg × Nreps · Top 2: Xkg × Nreps · Back-off: Xkg × Nreps`; modo técnica Cluster Set → `Cluster S1 — 3+3+3 = 9 reps · 16 kg | Cluster S2 — 3+2+2 = 7 reps · 16 kg` (leitura de cada série preenchida, RG16); modo Deload → exibe `Top 1: Xkg × Nreps` seguido da etiqueta **"· Deload"** em cinza.
 - As séries mostram `@ RPE X` (ou `@ RIR X`) depois das reps.
 - Ao clicar em um exercício, retorna para edição.
 - Botão **"Confirmar e Salvar Treino"**: avisa se houver séries não feitas (EF_09 RG8) e salva todos os exercícios concluídos no localStorage do usuário. Cada exercício vira um registro novo em `registros` (RG19), e o resumo por ciclo continua em `dadosTreino`.
@@ -355,6 +364,7 @@ Fica logo abaixo de peso e repetições de cada série (ver RG20).
 | `[aviso_backoff]` | Aviso inline | Laranja | ⚠ | Preencha o peso e as repetições do Top Set 2 antes de confirmar. |
 | `[aviso_esforco]` | Aviso inline | Laranja | ⚠ | Marque o esforço desta série para avançar. |
 | `[aviso_tecnica]` | Aviso inline | Laranja | ⚠ | Preencha pelo menos um bloco (peso e reps) em cada série. |
+| `[leitura_cluster]` | Texto de apoio | Cinza | — | `A+B+C = N reps · X kg · V kg·reps` (blocos preenchidos, total de reps, peso — `X–Y kg` se variar — e volume). Usado na série em edição, no Cluster confirmado, na revisão (só formato, reps e peso) e no painel "Último treino" (RG16, RG17) |
 | — | — | — | — | Sucesso, erro, conquista e confirmações desta tela estão no catálogo da EF_09 (`[treino_salvo]`, `[treino_nao_salvo]`, `[treino_em_andamento]`, `[series_nao_feitas]`…) |
 | `[banner_pr]` | Destaque motivacional | Verde/Dourado pulsante | 🔥 Ritmo de Recorde Pessoal! | Confirme para validar o PR. (exibido em tempo real durante preenchimento do Top Set 1, ver RG13) |
 | `[deload_confirmado]` | Status | Cinza | `BatteryCharging` | Deload registrado — não conta para progressão |
@@ -365,4 +375,74 @@ Fica logo abaixo de peso e repetições de cada série (ver RG20).
 | `[primeiro_registro]` | Aviso no card | Azul | i | Primeiro registro deste exercício nesta sessão. |
 | `[ver_mais]` | Link no card | Cinza | — | ver mais · ver menos |
 | `[ajuda_esforco]` | Balão | Branco | RPE e RIR: quão perto da falha | **RPE** (esforço percebido): nota de 6 a 10. 10 é a falha, não sairia mais nenhuma rep. · **RIR** (reps na reserva): quantas reps ainda sairiam. 0 é a falha. · É a mesma medida: RIR = 10 − RPE. Ex.: RPE 8 = RIR 2. · **Para que serve:** bateu o teto de reps no Top Set 1 com esforço igual ou abaixo do alvo do exercício, dá para subir a carga; se passou do alvo, carga em consolidação. É só um aviso: o peso não muda sozinho. · **Alvo:** agacho, supino, terra e barra fixa, RPE 7–8 (RIR 2–3). Máquinas, cabos e isoladores, RPE 9–10 (RIR 0–1). · A mesma carga e as mesmas reps pesando mais por 2 treinos seguidos geram o alerta de fadiga. · Obrigatório: marque ao terminar a série. |
+| `[ajuda_cluster]` | Balão | Branco | O que é Cluster Set? | **O que é:** uma série quebrada em blocos curtos, com pausas curtas entre eles, na mesma carga (ex.: 3 blocos de 3 reps). · **Como anotar:** peso e reps de cada bloco; blocos vazios são ignorados e dá para usar 2, 3 ou mais blocos. · **Como conta:** 3+3+3 = 9 reps, 1 série válida; o volume é a soma de todos os blocos. · Cada série do exercício pode ser cluster ou direta, em qualquer combinação, inclusive mais de um cluster. · **Nos gráficos:** a sessão com o Top Set 1 em cluster aparece com losango azul e fica fora da média e da tendência de progressão. *(RG16.3 R15 — próxima tarefa)* |
 | `[ultimo_treino]` | Painel informativo | Azul claro | ÚLTIMO TREINO · DD/MM/AAAA | Todas as séries do treino anterior (peso × reps · RPE X · RIR Y), contagem de séries, volume em kg·reps, observação do dia, quando houver, e avisos (ver RG17 e RG29) |
+
+---
+
+## 6. Cluster por série (RG16.3) — opção B escolhida, próxima tarefa
+
+**Situação:** o chip Cluster Set troca **todas** as séries do exercício. Na prática, o atleta costuma fazer cluster em **uma** série (ex.: Top Set 1 em cluster e Top Set 2 direto) e hoje anota isso na observação (`3+2+2 cluster`). Assim, o histórico, o volume e os gráficos não sabem que houve cluster.
+
+### Opções avaliadas
+
+| | A. Manter como está | B. Botão "Fazer em cluster" em cada série (**escolhida**) | C. Série direta dentro do Cluster |
+|---|---|---|---|
+| **Tela** | Sem mudança; cluster parcial vai na observação | Cada série (Top Set 1, Top Set 2, Back-off, Série 3, Série 4) ganha o botão **"Fazer em cluster"**. Ligado, os campos peso/reps daquela série viram blocos (RG16: dinâmicos, peso sugerido, leitura). As outras séries continuam diretas. Desligar volta peso/reps da série | No modo Cluster atual, uma série com **só o Bloco 1** preenchido é tratada como série direta |
+| **`registros.ts`** | Nada | Campo **opcional e aditivo** na série: `{ tipo: "top1", kg: 16, reps: 9, rpe: 9, blocos: [{kg:16,reps:3},{kg:16,reps:3},{kg:16,reps:3}] }`. `kg` = peso do Bloco 1 e `reps` = soma: quem não conhece `blocos` (versão anterior do app, CSV, IA lendo o JSON) vê uma série direta equivalente. `tecnica: "RP"` continua no registro quando há alguma série em cluster. `cluster1`/`cluster2` seguem lidos como hoje. Em `RegistroExercicio`: um campo de blocos por série (`topSetBlocos`, `backoffBlocos`, `extraBlocos`, `serie4Blocos`) | Nada (continua `cluster1`/`cluster2`) |
+| **Último treino** | Igual | A série em cluster mostra `Top Set 1 · cluster 3+3+3 = 9 reps · 16 kg · RPE 9` e os blocos abaixo; as diretas, como hoje | Mostra "Cluster S2" para uma série que foi direta |
+| **Séries válidas / volume** | Igual | Série em cluster = **1 válida**; volume = soma dos blocos. Total do exercício segue o plano (nada muda na contagem das diretas) | Igual ao cluster atual (máx. 2): perde Back-off/Série 3/4 |
+| **Avisos (teto, fadiga, regressão)** | Igual | Top Set 1 em cluster **não** bate teto nem entra em fadiga/regressão (como hoje). Top Set 1 direto com Top Set 2 em cluster: avisos funcionam normalmente | Todo o exercício fica fora dos avisos, mesmo com Top Set 1 direto |
+| **Gráficos** | Sessão parece série direta | Progressão e 1RM: o marcador de cluster aparece **só quando o Top Set 1 foi em cluster** (é a série plotada); com Top Set 1 direto, ponto normal e entra na média/tendência. Volume Load: período marcado "Cluster Set" se qualquer série foi em cluster | Sessão inteira marcada como cluster |
+| **Custo** | Zero | Médio: estado por série, `montarRegistro`, `paraRegistro`/`deRegistro`, validação da importação (EF_06), painel, gráficos | Baixo, mas o dado fica errado |
+
+### Requisitos da próxima tarefa (opção B)
+
+> Ainda não implementado. Vale a RG16 até a tarefa ser feita.
+
+- **R1 – Combinação livre:** cada série — **Top Set 1, Top Set 2, Back-off, Série 3 e Série 4** — pode ser **direta ou cluster**, de forma independente e em qualquer combinação, inclusive 2 ou mais clusters no mesmo exercício. A série em cluster usa os blocos da RG16 (dinâmicos de 1 a 6, peso sugerido pelo Bloco 1, leitura `[leitura_cluster]`, um esforço por série).
+- **R2 – Contagem:** cada cluster conta **1 série válida**. O total de séries do exercício continua sendo o do plano (`seriesValidas`): o cluster **ocupa** uma série, não acrescenta outra. Ex.: plano de 3 válidas com o Back-off em cluster = 3 séries, não 4. Cluster sem bloco válido = série não feita (RG24).
+- **R3 – Volume:** soma de todos os blocos dos clusters + séries diretas.
+- **R4 – Gráficos de Progressão (EF_03) e 1RM (EF_07):** o losango azul e a exclusão da média e da tendência valem **só quando o Top Set 1 foi feito em cluster** (é a série plotada; o ponto usa o Bloco 1). Cluster só em outra série **aparece no tooltip** (ex.: `Top Set 2 em cluster 3+2+2 = 7 reps`), mas **não marca o ponto**: ele segue normal e entra na média e na tendência. **Volume Load** (EF_03 RG7, EF_04) marca o período com "Cluster Set" quando qualquer série foi em cluster.
+- **R5 – Avisos de progressão:** teto (RG21), fadiga (RG22) e regressão (RG30) continuam baseados no **Top Set 1 direto**. Com o Top Set 1 em cluster, o aviso **daquele treino não é calculado** (o treino fica fora da sequência, como hoje). Cluster em outra série não afeta nenhum aviso.
+- **R6 – Chip Cluster Set como atalho:** ativar o chip liga o cluster em **todas as séries** do exercício (as do plano). Desativar desliga em todas. Depois do atalho, cada série ainda pode ser trocada para direta individualmente. Deload continua exclusivo com o cluster.
+- **R7 – Registro:** campo opcional `blocos` na série (`{ tipo: "top1", kg: <Bloco 1>, reps: <soma>, rpe?, blocos: [{kg, reps}…] }`) e `tecnica: "RP"` quando há ao menos uma série em cluster. Registros antigos `cluster1`/`cluster2` continuam lidos como hoje, sem conversão.
+- **R8 – Painel "Último treino":** cada série em cluster mostra o nome da série + leitura (`Top Set 1 · cluster 3+3+3 = 9 reps · 16 kg · 144 kg·reps · RPE 9`) e as linhas dos blocos; séries diretas como hoje.
+
+- **R9 – Os dois modos guardados:** cada série guarda **ao mesmo tempo** os blocos do cluster e os campos da série direta; só o **modo ativo** vale (contagem, volume, registro). Trocar de modo e voltar não apaga nada digitado.
+- **R10 – Voltar para o direto:** a série abre com os valores do **último treino em que essa série foi direta**, como sugestão (indicador azul, RG5.1), como se fosse feita. Só vale como feita quando o atleta **confirma**; sem confirmar, conta como **não feita**, como o Top Set 2 apagado (RG24). Se na última vez essa série foi cluster, não há valor direto: o peso vem do **Bloco 1** e as reps ficam vazias.
+- **R11 – Espelho de peso (RG6) e sugestão do Back-off (RG14):** com o Top Set 1 em cluster, o Top Set 2 **não copia** o peso dele; usa o último valor salvo da própria série. Sem histórico, o Back-off sugere **90% do peso do Bloco 1** do Top Set 1.
+- **R12 – Esforço:** trocar o modo de uma série limpa **só o esforço dela** (RG20); as outras séries mantêm o esforço marcado.
+- **R13 – Validação, pendências e "Próximo":** consideram só o **modo ativo** de cada série. Um cluster incompleto (bloco com peso sem reps) em uma série mostra o aviso só nela e **não bloqueia** as outras.
+- **R14 – Rascunho (RG12):** grava os dois modos de cada série e o modo ativo; ao restaurar, tudo volta como estava.
+- **R15 – Ajuda do Cluster Set (?):** botão **?** no mesmo padrão do `[ajuda_esforco]` (RG25): componente próprio em `treinoSessao/blocks` (ex.: `AjudaCluster`), ícone `CircleHelp`, balão com `role="note"`, nome acessível **"O que é Cluster Set?"**, `aria-expanded` e `aria-controls`. Fecha ao clicar fora, com `Esc` (o foco volta ao botão) e no **X**. Fica ao lado do rótulo **Técnica** / do chip Cluster Set e junto ao seletor de modo de cada série. Só leitura: não altera o treino. Texto neutro, sem ordem (RG29: nenhum texto de comando fora do card), fixado em `[ajuda_cluster]` (seção 5 e EF_09 §5.4).
+
+### Cenários (exemplo: elevação lateral no cabo, plano de 3 válidas — Top Set 1, Top Set 2, Back-off)
+
+Base dos testes da tarefa do B: cada cenário vira ao menos um teste, com estes números.
+
+| # | Cenário | Resultado esperado |
+|---|---|---|
+| C1 | TS1 cluster 16 kg 3+3+3; TS2 direto 16 kg × 8; Back-off direto 14 kg × 10 | 3 séries válidas; volume **412** kg·reps (144 + 128 + 140); losango no gráfico de progressão; teto, fadiga e regressão não calculados neste treino |
+| C2 | TS1 cluster 16 kg 3+3+3; TS2 cluster 16 kg 3+2+2; Back-off direto 14 kg × 10 | 3 séries válidas; volume **396** kg·reps (144 + 112 + 140); cada cluster conta 1 série |
+| C3 | TS1 direto 16 kg × 9; TS2 direto 16 kg × 8; Back-off cluster 14 kg 3+3+3 | 3 séries válidas; volume **398** kg·reps (144 + 128 + 126); sem losango (TS1 direto); avisos normais |
+| C4 | Cluster de 3 blocos com o do meio vazio (16 kg, 3 + vazio + 3) | Bloco vazio ignorado; leitura `3+3 = 6 reps · 16 kg · 96 kg·reps`; 1 série válida |
+| C5 | Cluster com 2 blocos preenchidos e o terceiro vazio (16 kg, 3+3) | Confirma normalmente; 6 reps; 1 série válida |
+| C6 | Cluster de 4 blocos com "+ bloco" (16 kg, 3+3+3+2) | Leitura `3+3+3+2 = 11 reps`; 1 série válida |
+| C7 | Digitar 16 kg no Bloco 1 | Blocos seguintes com 16 kg em azul de sugestão; reps vazias. Digitar 14 kg no Bloco 2 faz esse bloco deixar de acompanhar o Bloco 1 |
+| C8 | TS1 com cluster 3+3+3 digitado → modo direto → cluster de novo | No direto, os valores do último treino em azul (R10); de volta ao cluster, o 3+3+3 continua lá (R9) |
+| C9 | TS2 volta do cluster para o direto, sugestões sem confirmar, salvar o treino | A série não é gravada (não feita, R10); o treino salva com as outras séries |
+| C10 | Cluster do TS2 incompleto (bloco com peso sem reps); confirmar TS1 e Back-off | TS1 e Back-off confirmam normalmente; só o TS2 mostra o aviso de preenchimento (R13) |
+| C11 | Esforço marcado no TS1 em cluster; trocar o modo do TS2 | Esforço do TS1 permanece; só o do TS2 é limpo (R12) |
+| C12 | Exemplo real: TS1 em cluster com 20 kg no Bloco 1, sem histórico do Back-off | TS2 não copia os 20 kg; Back-off sugere **18 kg** (90% do Bloco 1, R11) |
+| C13 | TS1 em cluster com 2 blocos e TS2 direto; fechar o app e reabrir | Cada série volta no modo em que estava, com tudo o que foi digitado (R14) |
+| C14 | Registro antigo em cluster (`cluster1`/`cluster2`, 4 blocos); ligar o chip no exercício atual | Registro antigo lido igual, mesmos valores e volume, sem conversão (R7); o chip liga o cluster nas 3 séries do plano (3 válidas); trocar o Back-off para direto mantém as outras duas em cluster (R6) |
+| C15 | Abrir o **?** do Cluster Set; fechar com clique fora, com `Esc` e no X | Abre e fecha das três formas; foco volta ao botão; nome acessível "O que é Cluster Set?"; texto sem verbo de ordem (R15) |
+| C16 | Exportar CSV de treino com TS1 em cluster (3 blocos) e TS2 direto | Uma linha por bloco do cluster com a coluna `bloco` preenchida; série direta com `bloco` vazia (decisão 1) |
+
+Em todos: Volume Load marca o período com "Cluster Set" (R4); bloco vazio é ignorado; cluster sem bloco válido é série não feita.
+
+### Decisões resolvidas (2026-11-30)
+
+1. **Exportação CSV (EF_06):** a série em cluster sai com **uma linha por bloco**, com o `tipo` da série (`top1`, `top2`…) e uma coluna nova **`bloco`** no fim (número do bloco; vazia nas séries diretas). As colunas atuais ficam na mesma posição.
+2. **Confirmação por série:** a série em cluster usa o **mesmo botão de confirmar** da série direta (ex.: "Confirmar Top Set 1"), exigindo ≥ 1 bloco válido. O fluxo "Finalizar Série 1 → Série 2" **só deixa de existir quando a opção B for implementada**; até lá, nada disso muda (vale a RG16).

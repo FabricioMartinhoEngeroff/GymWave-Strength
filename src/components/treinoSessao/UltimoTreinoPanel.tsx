@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { RegistroExercicio } from "../../types/TrainingData";
 import { rotuloEsforco } from "../../utils/esforco";
 import {
@@ -41,7 +41,7 @@ export function UltimoTreinoPanel({ ultimo, avisos }: { ultimo: RegistroExercici
   const linhas = ultimo ? seriesDoRegistro(ultimo) : [];
   const temSeries = ultimo !== null && linhas.length > 0;
   if (!temSeries && avisos.length === 0) return null;
-  const volume = linhas.reduce((sum, l) => sum + l.kg * l.reps, 0);
+  const volume = linhas.reduce((sum, l) => sum + l.volume, 0);
 
   return (
     <UltimoTreinoBox data-testid="ultimo-treino-detalhe">
@@ -51,16 +51,26 @@ export function UltimoTreinoPanel({ ultimo, avisos }: { ultimo: RegistroExercici
       </UltimoTreinoTopo>
 
       {linhas.map((l, i) => (
-        <UltimoTreinoLinha key={`${l.label}-${i}`}>
-          <UltimoTreinoSerie>{l.label}</UltimoTreinoSerie>
-          <UltimoTreinoValor>
-            <span>{l.kg}kg × {l.reps} reps</span>
-            {l.rpe !== undefined && (
-              // Em tela estreita o esforço desce inteiro para a linha de baixo.
-              <>{" "}<span>· {rotuloEsforco(l.rpe, "RPE")} · {rotuloEsforco(l.rpe, "RIR")}</span></>
-            )}
-          </UltimoTreinoValor>
-        </UltimoTreinoLinha>
+        <Fragment key={`${l.label}-${i}`}>
+          <UltimoTreinoLinha>
+            <UltimoTreinoSerie>{l.label}</UltimoTreinoSerie>
+            <UltimoTreinoValor>
+              <span>{l.leitura ?? `${l.kg}kg × ${l.reps} reps`}</span>
+              {l.rpe !== undefined && (
+                // Em tela estreita o esforço desce inteiro para a linha de baixo.
+                <>{" "}<span>· {rotuloEsforco(l.rpe, "RPE")} · {rotuloEsforco(l.rpe, "RIR")}</span></>
+              )}
+            </UltimoTreinoValor>
+          </UltimoTreinoLinha>
+          {l.blocos?.map((b) => (
+            <UltimoTreinoLinha key={b.label} style={{ paddingLeft: 12 }}>
+              <UltimoTreinoSerie>{b.label}</UltimoTreinoSerie>
+              <UltimoTreinoValor style={{ fontWeight: 400 }}>
+                <span>{b.kg}kg × {b.reps} reps</span>
+              </UltimoTreinoValor>
+            </UltimoTreinoLinha>
+          ))}
+        </Fragment>
       ))}
 
       <Avisos avisos={avisos} />

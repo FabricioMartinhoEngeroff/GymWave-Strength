@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { VolumeLoadCard } from "../../../components/graphic/VolumeLoadCard";
+import { TooltipVolume, VolumeLoadCard } from "../../../components/graphic/VolumeLoadCard";
 import type { RegistroGraficoRaw } from "../../../hooks/useDadosTreino";
 import type { Granularidade } from "../../../utils/volumeBuckets";
 
@@ -119,5 +119,26 @@ describe("VolumeLoadCard — components/graphic", () => {
   it("sem deload o card não é marcado", () => {
     renderCard([makeRegistro({ dataTs: new Date(2026, 5, 1).getTime(), data: "01/06/2026" })]);
     expect(screen.getByTestId("volume-card")).toHaveAttribute("data-has-deload", "false");
+  });
+
+  describe("Cluster Set na legenda e no tooltip (EF_03 RG7, EF_04 RG13)", () => {
+    type PropsTooltip = Parameters<typeof TooltipVolume>[0];
+    const tooltip = (bucket: object) =>
+      render(<TooltipVolume {...({ active: true, payload: [{ payload: bucket }] } as unknown as PropsTooltip)} />);
+    const BUCKET = { chave: "s", label: "01/06", volume: 144, temRP: true, temDeload: false, soDeload: false };
+
+    it("legenda Cluster Set só quando há sessão em cluster", () => {
+      const { unmount } = renderCard([makeRegistro({ dataTs: new Date(2026, 5, 1).getTime(), data: "01/06/2026", tecnica: "RP" })]);
+      expect(screen.getByTestId("volume-card-cluster")).toHaveTextContent("Cluster Set");
+      unmount();
+      renderCard([makeRegistro({ dataTs: new Date(2026, 5, 1).getTime(), data: "01/06/2026" })]);
+      expect(screen.queryByTestId("volume-card-cluster")).toBeNull();
+    });
+
+    it("tooltip diz Inclui Cluster Set, nunca RP", () => {
+      tooltip(BUCKET);
+      expect(screen.getByText("Inclui Cluster Set")).toBeInTheDocument();
+      expect(screen.queryByText(/RP/)).toBeNull();
+    });
   });
 });

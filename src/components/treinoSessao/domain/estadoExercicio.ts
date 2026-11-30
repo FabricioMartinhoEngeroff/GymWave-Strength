@@ -1,11 +1,14 @@
 import type { ExercicioSessao } from "../../../data/sessionExercises";
 import type { RegistroExercicio, SeriesValidas } from "../../../types/TrainingData";
+import { BLOCOS_CLUSTER_PADRAO, MAX_BLOCOS_CLUSTER } from "../../../utils/cluster";
 import { rpeDaTela } from "../../../utils/esforco";
 import { normalizarSeriesValidas, sugestaoDoUltimoTreino } from "../../../utils/seriesValidas";
 
 export interface BlocoCluster {
   kg: string;
   reps: string;
+  /** Peso copiado do Bloco 1, ainda não digitado neste bloco (indicador azul, RG16). */
+  kgSugerido?: boolean;
 }
 
 export interface ExerciseState {
@@ -113,7 +116,9 @@ const objeto = (v: unknown): Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 
 const paraBlocos = (v: unknown): BlocoCluster[] =>
-  Array.isArray(v) ? v.map(objeto).map((b) => ({ kg: texto(b.kg), reps: texto(b.reps) })) : [];
+  Array.isArray(v)
+    ? v.map(objeto).map((b) => ({ kg: texto(b.kg), reps: texto(b.reps), ...(b.kgSugerido === true && { kgSugerido: true }) }))
+    : [];
 
 /** Completa um rascunho antigo ou estragado: campo de tipo inesperado volta ao padrão. */
 export function sanitizeExerciseState(bruto: unknown): ExerciseState {
@@ -240,9 +245,46 @@ export function seriesExtrasDoTopSet(state: ExerciseState, kg: number, reps: num
 
 // ─── Troca de modo (Cluster Set / Deload) ─────────────────────────────────────
 
-/** Blocos vazios do Cluster Set (padrão 4; o plano pode pedir mais, ex.: 24 reps em blocos de 4 → 6). */
-export function blocosVazios(n = 4): BlocoCluster[] {
+/** Blocos vazios do Cluster Set (padrão 3; o plano pode pedir outro número, ex.: 24 reps em blocos de 4 → 6). */
+export function blocosVazios(n = BLOCOS_CLUSTER_PADRAO): BlocoCluster[] {
   return Array.from({ length: n }, () => ({ kg: "", reps: "" }));
+}
+
+// ─── Blocos do Cluster Set (RG16) ─────────────────────────────────────────────
+
+/** Sem reps e sem peso digitado (peso só sugerido não conta). */
+export function blocoVazio(b: BlocoCluster): boolean {
+  return b.reps === "" && (b.kg === "" || b.kgSugerido === true);
+}
+
+/** O que o Bloco 1 sugere a um bloco seguinte que ainda não tem peso digitado. */
+const blocoSugerido = (kg1: string, reps: string): BlocoCluster => (kg1 === "" ? { kg: "", reps } : { kg: kg1, reps, kgSugerido: true });
+
+/** Edita um bloco. Peso digitado fora do Bloco 1 trava o bloco; o Bloco 1 refaz as sugestões dos demais. */
+export function editarBloco(blocos: BlocoCluster[], i: number, patch: Partial<Pick<BlocoCluster, "kg" | "reps">>): BlocoCluster[] {
+  const atual = blocos[i];
+  if (!atual) return blocos;
+  // Peso digitado tira a sugestão; reps mantém.
+  const editado: BlocoCluster = patch.kg !== undefined ? { kg: patch.kg, reps: patch.reps ?? atual.reps } : { ...atual, ...patch };
+  const novos = blocos.map((b, j) => (j === i ? editado : b));
+  if (i !== 0) return novos;
+  return novos.map((b, j) => (j > 0 && (b.kgSugerido || b.kg === "") ? blocoSugerido(editado.kg, b.reps) : b));
+}
+
+/** "+ bloco": um bloco vazio no fim (com o peso do Bloco 1 sugerido), até MAX_BLOCOS_CLUSTER. */
+export function adicionarBloco(blocos: BlocoCluster[]): BlocoCluster[] {
+  if (blocos.length >= MAX_BLOCOS_CLUSTER) return blocos;
+  return [...blocos, blocoSugerido(blocos[0]?.kg ?? "", "")];
+}
+
+/** "×": só bloco vazio, e a série nunca fica sem bloco. */
+export function podeRemoverBloco(blocos: BlocoCluster[], i: number): boolean {
+  const b = blocos[i];
+  return blocos.length > 1 && b !== undefined && blocoVazio(b);
+}
+
+export function removerBloco(blocos: BlocoCluster[], i: number): BlocoCluster[] {
+  return podeRemoverBloco(blocos, i) ? blocos.filter((_, j) => j !== i) : blocos;
 }
 
 const CLUSTER_VAZIO = {
@@ -315,10 +357,6 @@ export function serieClusterTemBloco(blocos: BlocoCluster[]): boolean {
   return blocos.some(blocoValido);
 }
 
-export function volumeBlocos(blocos: BlocoCluster[]): number {
-  return blocos.reduce((sum, b) => sum + (parseFloat(b.kg) || 0) * (parseInt(b.reps) || 0), 0);
-}
-
 /** Cluster Set tem 2 séries (1 quando o exercício tem 1 válida); cada uma precisa de um bloco válido. */
 export function clusterCompleto(state: ExerciseState): boolean {
   if (!state.tecnica) return false;
@@ -362,6 +400,6 @@ export function temProgresso(s: ExerciseState): boolean {
     s.topSetConfirmed || s.backoffConfirmed || s.tecnicaConfirmed || s.skipped || s.isDeload || s.obs !== "" ||
     digitados.some(([valor, sugerido]) => valor !== "" && !sugerido) ||
     (Object.keys(RPE_VAZIO) as CampoRpe[]).some((c) => s[c] !== null) ||
-    [...s.clusterSeries, ...s.clusterSeries2].some((b) => b.kg !== "" || b.reps !== "")
+    [...s.clusterSeries, ...s.clusterSeries2].some((b) => !blocoVazio(b))
   );
 }

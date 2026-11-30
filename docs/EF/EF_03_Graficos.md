@@ -26,12 +26,17 @@ Qualquer usuário autenticado com dados registrados possui acesso.
 - **RG4** – Os gráficos são atualizados ao alterar os filtros.
 - **RG5** – O campo Exercício é um `<select>` nativo (sem busca em tempo real). *(Divergência conhecida: existe um `SearchBar.tsx` já pronto na pasta `graphic/`, mas ainda não está conectado ao filtro.)*
 - **RG6** *(futuro — ainda não implementado, ver 4.5)* – No Gráfico de Repetições, todo ponto em que as repetições do Top Set atingirem ou ultrapassarem o limite superior da faixa cadastrada para o exercício será destacado visualmente (bolinha verde e ícone de seta para cima). Esse destaque indicará a sessão em que houve quebra de recorde e a progressão de carga deveria ter sido aplicada.
-- **RG7** – No Gráfico de Volume Load, barras de períodos em que houve ao menos uma sessão com técnica avançada (RP — Rest-Pause) recebem um marcador visual diferenciado (cor âmbar). O tooltip dessas barras indica a técnica utilizada. Isso evita que picos de volume gerados pela acumulação de blocos sejam confundidos com evolução real de carga.
+- **RG7** – No Gráfico de Volume Load, barras de períodos em que houve ao menos uma sessão em **Cluster Set** (`tecnica: "RP"`, EF_02 RG16) recebem cor diferenciada (âmbar, a cor que já existe para a técnica). O tooltip dessas barras diz **"Inclui Cluster Set"** e, abaixo do gráfico, a legenda **"■ Cluster Set"** aparece quando houver alguma. Isso evita que picos de volume gerados pela acumulação de blocos sejam confundidos com evolução real de carga.
 - **RG8** – A tela de Gráficos possui duas visões alternadas por um seletor (segmented control): **Progressão** (padrão) e **Volume Load**. Apenas uma visão é exibida por vez.
 - **RG9** – Na visão Volume Load, o usuário escolhe a granularidade de agrupamento: **Semana**, **Mês** ou **Ano**. Os registros do exercício (ou exercícios) filtrados são somados (peso × reps) dentro de cada período e exibidos como uma barra.
 - **RG10** – **Deload diferenciado:** sessões salvas em Deload (EF_02 RG15) aparecem marcadas nas duas visões.
   - **Progressão:** ponto **vermelho vazado** (`#dc2626`), tooltip com **"⬇ Deload (1 série)"** e legenda abaixo do gráfico quando houver algum. O deload **não entra** na média das 4 últimas nem no chip de tendência, para não parecer perda de força.
   - **Volume Load:** período só com deload tem barra **vermelha**; período misto mantém a cor normal (ou âmbar, RG7). Nos dois casos o tooltip indica "Inclui deload".
+- **RG10.1** – **Cluster Set diferenciado:** sessões salvas em Cluster Set (EF_02 RG16, `tecnica: "RP"`) aparecem marcadas nas duas visões, com o **azul do sistema** (sem cor nova).
+  - **Progressão:** o ponto usa o **peso do Bloco 1 da Série 1** e é um **losango azul vazado**. O tooltip mostra uma linha por série cluster com a **soma das reps**: `Cluster 3+3+3 = 9 reps` (com 2 séries: `Cluster S1 3+3+3 = 9 reps` e `S2 3+2+2 = 7 reps`; blocos vazios não aparecem). Abaixo do gráfico, a legenda **"◇ Cluster Set"**, como a do deload, quando houver algum.
+  - A sessão em cluster **não entra** na média das 4 últimas nem no chip de tendência (igual ao deload, RG10): a troca de técnica não deve parecer ganho nem perda de força. O ponto continua na linha do Top Set.
+  - Sessão que é cluster e deload ao mesmo tempo não existe (EF_02 RG3). Registro antigo com só a Série 1, ou com 4 a 6 blocos, é marcado do mesmo jeito.
+  - **Volume Load:** ver RG7.
 - **RG11** – **O registro vale mais que o resumo:** quando o mesmo treino (exercício, sessão e data) está em `registros` e em `dadosTreino`, o gráfico usa só o registro, que guarda deload, técnica e séries feitas.
 
 ---
@@ -79,7 +84,9 @@ Ver **RG8**.
 - **Eixo X:** Data do treino.
 - **Eixo Y:** Peso (kg) do Top Set.
 - **Dado agrupador:** Exercício selecionado.
-- **Tooltip:** Exibe data + ciclo + peso de cada série registrada + maior peso (Topset) + média das últimas 4 datas. *(Não exibe repetições — o tipo `RegistroGraficoRaw` que alimenta este gráfico não carrega essa informação.)*
+- **Tooltip:** Exibe data + ciclo + peso de cada série registrada + maior peso (Topset) + média das últimas 4 datas. Repetições só aparecem nas sessões em Cluster Set (`Cluster 3+3+3 = 9 reps`, RG10.1); `RegistroGraficoRaw` passa a levar os blocos de cada série cluster para isso.
+- **Marcadores:** ponto normal; deload = círculo vermelho vazado (RG10); Cluster Set = losango azul vazado (RG10.1).
+- **Legenda (abaixo do gráfico, só quando houver):** `○ Deload (1 série)` · `◇ Cluster Set`.
 
 ### 4.4 Visão "Volume Load"
 
@@ -102,8 +109,8 @@ Ao selecionar esta visão, um seletor adicional de granularidade aparece:
 - **Tipo:** Barra.
 - **Eixo X:** Período (semana, mês ou ano, conforme granularidade escolhida).
 - **Eixo Y:** Volume total do período (kg × reps), somando todas as sessões do exercício dentro do período.
-- **Tooltip:** Exibe o período + volume total calculado + indicação de técnica utilizada (RP), se houver.
-- **Destaque de técnica avançada:** Barras de períodos com ao menos uma sessão em RP são exibidas em cor alternativa (âmbar). O tooltip indica "Inclui sessão(ões) com técnica RP". Ver **RG7**.
+- **Tooltip:** Exibe o período + volume total calculado + "Inclui Cluster Set" e/ou "Inclui deload", quando houver.
+- **Destaque de técnica avançada:** Barras de períodos com ao menos uma sessão em Cluster Set são exibidas em âmbar, com tooltip "Inclui Cluster Set" e legenda "■ Cluster Set". Ver **RG7**.
 
 ### 4.5 Gráfico de Repetições (futuro — ainda não implementado)
 

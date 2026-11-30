@@ -1300,4 +1300,36 @@ describe("VolumeLoadCalc — 4 séries válidas no logbook", () => {
       expect(calcEstagnadoMusculo("Peitoral")).toBe(false);
     });
   });
+
+  describe("Cluster Set equivale a série direta (EF_02 RG16, EF_04 RG13)", () => {
+    const cluster = (clusterSeries: { kg: number; reps: number }[], clusterSeries2?: { kg: number; reps: number }[]) => ({
+      exercicio: "Elevação lateral livre", treinoId: "UB", data: "10/06/2026", dataTs: new Date("2026-06-10T12:00:00").getTime(),
+      topSetKg: 0, topSetReps: 0, topSetFaixaMin: 8, topSetFaixaMax: 12, topSetBateuTeto: false,
+      backoffKg: 0, backoffReps: 0, backoffFaixaMin: 8, backoffFaixaMax: 12, seriesValidas: 2, progrediu: false,
+      tecnica: "RP", clusterSeries, ...(clusterSeries2 && { clusterSeries2 }),
+    });
+    const ombro = (registro: ReturnType<typeof cluster>) => {
+      localStorage.setItem("logbook", JSON.stringify({ "Elevação lateral livre": [registro] }));
+      return calcVolumeLoad().find((r) => r.musculo === "Ombro");
+    };
+
+    it("3 blocos de 16 kg × 3 = 144 kg·reps e 1 série válida", () => {
+      expect(ombro(cluster([{ kg: 16, reps: 3 }, { kg: 16, reps: 3 }, { kg: 16, reps: 3 }]))).toMatchObject({ volumeAtual: 144, seriesAtual: 1 });
+    });
+
+    it("bloco vazio no meio não quebra a soma", () => {
+      expect(ombro(cluster([{ kg: 16, reps: 3 }, { kg: 0, reps: 0 }, { kg: 16, reps: 3 }]))).toMatchObject({ volumeAtual: 96, seriesAtual: 1 });
+    });
+
+    it("duas séries (3+3+3 e 3+2+2) = 2 séries válidas e 256 kg·reps", () => {
+      expect(ombro(cluster(
+        [{ kg: 16, reps: 3 }, { kg: 16, reps: 3 }, { kg: 16, reps: 3 }],
+        [{ kg: 16, reps: 3 }, { kg: 16, reps: 2 }, { kg: 16, reps: 2 }],
+      ))).toMatchObject({ volumeAtual: 256, seriesAtual: 2 });
+    });
+
+    it("registro antigo com 6 blocos continua 1 série", () => {
+      expect(ombro(cluster(Array.from({ length: 6 }, () => ({ kg: 10, reps: 4 }))))).toMatchObject({ volumeAtual: 240, seriesAtual: 1 });
+    });
+  });
 });

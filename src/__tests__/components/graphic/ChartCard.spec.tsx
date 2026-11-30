@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { noDialogo, renderComMensagens } from "../mensagens/helpers";
-import { ChartCard } from "../../../components/graphic/ChartCard";
+import { ChartCard, PontoProgressao, TooltipProgressao } from "../../../components/graphic/ChartCard";
 import { montarSeriePorData } from "../../../components/graphic/serieProgressao";
 import type { RegistroGraficoRaw } from "../../../hooks/useDadosTreino";
 
@@ -150,6 +150,56 @@ describe("ChartCard — components/graphic", () => {
     it("a média das 4 últimas ignora o deload", () => {
       const serie = montarSeriePorData([dia(1, 100), dia(2, 60, true), dia(8, 110)], ["UA"]);
       expect(serie.map((p) => p.media4)).toEqual([100, 100, 105]);
+    });
+  });
+
+  describe("Cluster Set diferenciado (RG10.1)", () => {
+    const UMA = ["Cluster 3+3+3 = 9 reps"];
+    const dia = (d: number, topSet: number, cluster?: string[]) =>
+      makeRegistro({ dataTs: new Date(2026, 5, d).getTime(), data: `0${d}/06/2026`, topSet, ...(cluster && { tecnica: "RP", cluster }) });
+    const card = (dados: RegistroGraficoRaw[]) =>
+      render(<ChartCard exercicio="Elevação lateral" dados={dados} ciclosSelecionados={["UA"]} isMobile={false} />);
+    type PropsTooltip = Parameters<typeof TooltipProgressao>[0];
+    const tooltip = (ponto: unknown) =>
+      render(<TooltipProgressao {...({ active: true, payload: [{ payload: ponto }] } as unknown as PropsTooltip)} />);
+
+    it("legenda Cluster Set só quando existe sessão em cluster", () => {
+      const { unmount } = card([dia(1, 14), dia(8, 16, UMA)]);
+      expect(screen.getByTestId("chart-card-cluster")).toHaveTextContent("Cluster Set");
+      unmount();
+      card([dia(1, 14), dia(8, 16)]);
+      expect(screen.queryByTestId("chart-card-cluster")).toBeNull();
+    });
+
+    it("a tendência ignora o cluster", () => {
+      card([dia(1, 14), dia(2, 15), dia(8, 20, UMA)]);
+      expect(screen.getByTestId("chart-card-trend")).toHaveTextContent("+1 kg");
+    });
+
+    it("a média das 4 últimas ignora o cluster", () => {
+      const serie = montarSeriePorData([dia(1, 14), dia(2, 20, UMA), dia(8, 16)], ["UA"]);
+      expect(serie.map((p) => p.media4)).toEqual([14, 14, 15]);
+      expect(serie.map((p) => p.cluster)).toEqual([[], UMA, []]);
+    });
+
+    it("ponto em losango azul vazado; deload e normal continuam círculos", () => {
+      const ponto = (payload: object) => render(<svg><PontoProgressao cx={10} cy={10} raio={3} payload={payload as never} /></svg>);
+      const { container, unmount } = ponto({ isDeload: false, cluster: UMA });
+      const losango = container.querySelector("[data-testid='ponto-cluster']");
+      expect(losango?.tagName).toBe("polygon");
+      expect(losango).toHaveAttribute("stroke", "#2962FF");
+      unmount();
+      expect(ponto({ isDeload: false, cluster: [] }).container.querySelector("[data-testid='ponto-cluster']")).toBeNull();
+    });
+
+    it("tooltip mostra a soma das reps de cada série", () => {
+      const base = { data: "08/06", dataFull: "08/06/2026", dataTs: 0, cicloId: "UA", pesos: [16, 16], topSet: 16, media4: 15, isDeload: false };
+      const { unmount } = tooltip({ ...base, cluster: UMA });
+      expect(screen.getByText("Cluster 3+3+3 = 9 reps")).toBeInTheDocument();
+      unmount();
+      tooltip({ ...base, cluster: ["Cluster S1 3+3+3 = 9 reps", "S2 3+2+2 = 7 reps"] });
+      expect(screen.getByText("Cluster S1 3+3+3 = 9 reps")).toBeInTheDocument();
+      expect(screen.getByText("S2 3+2+2 = 7 reps")).toBeInTheDocument();
     });
   });
 });

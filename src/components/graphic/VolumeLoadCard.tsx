@@ -44,7 +44,7 @@ function fmtVolume(v: number): string {
   return `${Math.round(v)} kg`;
 }
 
-const CustomTooltip = ({
+export const TooltipVolume = ({
   active,
   payload,
 }: TooltipContentProps<ValueType, NameType>): ReactElement | null => {
@@ -70,7 +70,7 @@ const CustomTooltip = ({
         <strong>Volume total:</strong> {fmtVolume(bucket.volume)}
       </p>
       {bucket.temRP && (
-        <p style={{ margin: "6px 0 0", color: COR_RP }}>Inclui sessão(ões) com técnica RP</p>
+        <p style={{ margin: "6px 0 0", color: COR_RP }}>Inclui Cluster Set</p>
       )}
       {bucket.temDeload && (
         <p style={{ margin: "6px 0 0", color: "#f87171" }}>Inclui deload</p>
@@ -123,7 +123,7 @@ export function VolumeLoadCard({
                 tickLine={false}
               />
 
-              <RechartsTooltip content={(props) => <CustomTooltip {...props} />} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
+              <RechartsTooltip content={(props) => <TooltipVolume {...props} />} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
 
               <Bar dataKey="volume" name="Volume load" radius={[6, 6, 0, 0]}>
                 {buckets.map((b) => (
@@ -142,6 +142,13 @@ export function VolumeLoadCard({
             </BarChart>
           </ResponsiveContainer>
         </div>
+      )}
+
+      {buckets.some((b) => b.temRP) && (
+        <p data-testid="volume-card-cluster" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, margin: "6px 0 0", fontSize: 12, color: COR_RP }}>
+          <span aria-hidden style={{ width: 10, height: 10, background: COR_RP, borderRadius: 2 }} />
+          Cluster Set
+        </p>
       )}
     </Card>
   );

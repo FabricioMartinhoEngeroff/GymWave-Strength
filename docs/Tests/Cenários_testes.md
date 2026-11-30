@@ -1240,6 +1240,61 @@ As funcoes de data (`parseData`, `formatarData`) foram para `utils/datas.ts`. Os
 | 14 | Planilha ilegivel / sem linhas | `[arquivo_invalido]` / `[planilha_vazia]`; nao fica em "Lendo…" |
 | 15 | Excluir no relatorio | Pede confirmacao |
 
+### 9.13 Cluster Set dinâmico (EF_02 RG16, EF_03 RG10.1, EF_04 RG13, EF_07 RG10) — planejado
+
+**Blocos dinâmicos e peso sugerido (`estadoExercicio`, `ClusterBlock`)**
+
+| # | Cenario | Resultado Esperado |
+|---|---------|-------------------|
+| 1 | Ativar Cluster sem `clusterBlocos` | Cada série começa com 3 blocos vazios |
+| 2 | Ativar Cluster com `clusterBlocos: 4` / `6` / `8` | Começa com 4 / 6 / 8 blocos; com 8, sem "+ bloco" |
+| 3 | "+ bloco" | Acrescenta bloco vazio no fim; some com 6 blocos (`MAX_BLOCOS_CLUSTER`) |
+| 4 | × em bloco vazio | Remove o bloco; nao aparece em bloco preenchido nem quando resta 1 bloco |
+| 5 | Séries com número de blocos diferente | Série 1 com 3 e Série 2 com 4, independentes |
+| 6 | Digitar peso no Bloco 1 | Blocos seguintes sem peso digitado recebem o peso com indicador azul |
+| 7 | Editar o peso sugerido do Bloco 3 | Bloco 3 trava; mudar o Bloco 1 depois nao altera o Bloco 3 |
+| 8 | Apagar o peso do Bloco 1 | Sugestoes apagadas; pesos digitados ficam |
+| 9 | "+ bloco" depois de digitar o Bloco 1 | Bloco novo ja vem com o peso sugerido |
+| 10 | Bloco só com peso sugerido | Vazio: nao conta, nao confirma, nao gera `[alteracoes_nao_salvas]` |
+| 11 | "Confirmar Cluster" sem bloco válido numa série | `[aviso_tecnica]` (regra atual mantida) |
+
+**Soma, leitura e contagem (`volumeLoadCalc`, `montarRegistro`)**
+
+| # | Cenario | Resultado Esperado |
+|---|---------|-------------------|
+| 12 | 3 blocos de 16 kg × 3 | Leitura `3+3+3 = 9 reps · 16 kg · 144 kg·reps`; 1 série válida; volume 144 |
+| 13 | Bloco vazio no meio (3, vazio, 3) | `3+3 = 6 reps`; volume e contagem corretos; bloco vazio nao gravado |
+| 14 | Pesos diferentes (16, 14, 14) | Leitura com `16–14 kg`; volume = soma de cada bloco |
+| 15 | Duas séries (3+3+3 e 3+2+2) | 2 séries válidas; volume das duas; "Geral" na Série 2 |
+| 16 | Cluster confirmado | Resumo mostra a leitura de cada série e os blocos |
+| 17 | Revisão pré-save | `Cluster S1 — 3+3+3 = 9 reps · 16 kg` |
+| 18 | Registro gravado | Mesmo formato: `tecnica: "RP"`, uma série `cluster1`/`cluster2` por bloco preenchido |
+
+**Registros antigos e painel "Último treino"**
+
+| # | Cenario | Resultado Esperado |
+|---|---------|-------------------|
+| 19 | Registro antigo com 4 blocos | Lido sem mudança; leitura `3+3+2+2 = 10 reps` |
+| 20 | Registro antigo só com a Série 1 | 1 série válida; painel e gráficos sem Série 2 |
+| 21 | Registro antigo com bloco zerado | Bloco ignorado na leitura, volume e contagem |
+| 22 | Painel com Cluster | `Cluster S1 · 3+3+3 = 9 reps · 16 kg · 144 kg·reps` + linhas B1, B2, B3; esforço na linha da série |
+
+**Gráficos**
+
+| # | Cenario | Resultado Esperado |
+|---|---------|-------------------|
+| 23 | Progressão com sessão em cluster | Losango azul vazado; ponto no peso do Bloco 1 da Série 1 |
+| 24 | Tooltip de Progressão (1 e 2 séries) | `Cluster 3+3+3 = 9 reps` / `Cluster S1 … = 9 reps` e `S2 … = 7 reps` |
+| 25 | Legenda de Progressão | "Cluster Set" só quando há sessão em cluster |
+| 26 | Média das 4 últimas e tendência | Sessão em cluster fica de fora (como o deload) |
+| 27 | Powerlifter com cluster | 1RM no Bloco 1; losango azul; tooltip `Cluster 3+3+3 = 9 reps` em vez de `Técnica: RP` |
+| 28 | Powerlifter: cluster que bate PR | Marcador de PR prevalece; tooltip mantém a linha de cluster |
+| 29 | Volume Load com cluster | Barra âmbar; tooltip "Inclui Cluster Set"; legenda "Cluster Set" |
+
+### 9.14 Cluster por série — opção B (EF_02 RG16.3, seção 6) — próxima tarefa
+
+Cenários C1 a C16 fixados na EF_02 seção 6 (elevação lateral no cabo, 3 válidas), com os números exatos: C1 412 kg·reps (144 + 128 + 140), C2 396 (144 + 112 + 140), C3 398 (144 + 128 + 126). Cada um vira ao menos um teste na tarefa do B; nenhum teste foi escrito ainda.
+
 ---
 
 ## Resumo por Area

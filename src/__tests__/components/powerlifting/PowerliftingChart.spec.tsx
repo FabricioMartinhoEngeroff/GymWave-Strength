@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import { PowerliftingChart } from "../../../components/PowerliftChart";
+import { PontoPowerlift, PowerliftingChart, TooltipPowerlift } from "../../../components/PowerliftChart";
 import type { RegistroExercicio } from "../../../types/TrainingData";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -405,6 +405,58 @@ describe("PowerliftingChart — EF_07", () => {
       ]);
       render(<PowerliftingChart />);
       expect(screen.getByTestId("stats-rm1")).toHaveTextContent("123.33 kg");
+    });
+  });
+
+  describe("Cluster Set — marcador e tooltip (RG10)", () => {
+    const cluster = (over: Partial<RegistroExercicio> = {}) => makeRegistro({
+      exercicio: "Supino reto barra", topSetKg: 0, topSetReps: 0, data: "01/06/2026", dataTs: new Date(2026, 5, 1).getTime(),
+      tecnica: "RP", clusterSeries: [{ kg: 100, reps: 3 }, { kg: 100, reps: 3 }, { kg: 100, reps: 3 }], ...over,
+    });
+    const PONTO = {
+      ts: 1, data: "01/06/2026", rm1: 110, rm1Rpe: null, rm1RpeAproximado: false, rpe: undefined,
+      peso: 100, reps: 3, tecnica: "RP" as const, isPr: false, isDeload: false, cluster: ["Cluster 3+3+3 = 9 reps"],
+    };
+    type PropsTooltip = Parameters<typeof TooltipPowerlift>[0];
+    const tooltip = (ponto: object) =>
+      render(<TooltipPowerlift {...({ active: true, payload: [{ payload: ponto }] } as unknown as PropsTooltip)} />);
+
+    it("1RM continua no Bloco 1 (100 × 3 → 110)", () => {
+      setLogbook([cluster()]);
+      render(<PowerliftingChart />);
+      expect(screen.getByTestId("stats-rm1")).toHaveTextContent("110.00 kg");
+    });
+
+    it("legenda Cluster Set só quando há sessão em cluster", () => {
+      setLogbook([cluster()]);
+      const { unmount } = render(<PowerliftingChart />);
+      expect(screen.getByTestId("legenda-cluster")).toHaveTextContent("Cluster Set");
+      unmount();
+      localStorage.clear(); // o 1º render já migrou o logbook para registros (RG19)
+      setLogbook([makeRegistro({ exercicio: "Supino reto barra", topSetKg: 100, topSetReps: 7, data: "01/06/2026", dataTs: new Date(2026, 5, 1).getTime() })]);
+      render(<PowerliftingChart />);
+      expect(screen.queryByTestId("legenda-cluster")).toBeNull();
+    });
+
+    it("tooltip: Cluster 3+3+3 = 9 reps no lugar de Técnica: RP; Ref continua o Bloco 1", () => {
+      tooltip(PONTO);
+      expect(screen.getByText("Cluster 3+3+3 = 9 reps")).toBeInTheDocument();
+      expect(screen.queryByText(/Técnica: RP/)).toBeNull();
+      expect(screen.getByText(/Ref: 100 kg × 3 reps/)).toBeInTheDocument();
+    });
+
+    it("tooltip com duas séries", () => {
+      tooltip({ ...PONTO, cluster: ["Cluster S1 3+3+3 = 9 reps", "S2 3+2+2 = 7 reps"] });
+      expect(screen.getByText("Cluster S1 3+3+3 = 9 reps")).toBeInTheDocument();
+      expect(screen.getByText("S2 3+2+2 = 7 reps")).toBeInTheDocument();
+    });
+
+    it("ponto em losango azul vazado; PR prevalece", () => {
+      const ponto = (payload: object) => render(<svg><PontoPowerlift cx={10} cy={10} payload={payload as never} /></svg>);
+      const { container, unmount } = ponto(PONTO);
+      expect(container.querySelector("[data-testid='ponto-cluster']")?.tagName).toBe("polygon");
+      unmount();
+      expect(ponto({ ...PONTO, isPr: true }).container.querySelector("[data-testid='ponto-cluster']")).toBeNull();
     });
   });
 });

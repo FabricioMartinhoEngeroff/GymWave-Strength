@@ -81,6 +81,7 @@ O sistema implementa o modelo de séries **v6** (2 Top Sets + Back-off). O plano
 - **Top Set 1:** primeira série pesada, na faixa de reps do exercício. É a série de referência para 1RM, PR e teto.
 - **Top Set 2:** segunda série pesada, **no mesmo peso do Top Set 1**, na mesma faixa de reps.
 - **Back-off:** série de volume, opcional — apenas para exercícios configurados com `seriesValidas = 3`. Tira ~10% da carga dos Top Sets (`backoffPct` = 0,9) e vai até a falha, com as mesmas repetições ou mais. Não conta para o teto.
+- **Cluster Set:** alternativa às séries diretas (EF_02 RG16). Cada série cluster tem de 1 a 6 blocos (`MAX_BLOCOS_CLUSTER`), começa com 3 e vale como **uma série direta**: as reps somam (`3+3+3 = 9 reps`), o volume soma todos os blocos e conta **1 série válida**. Nos gráficos aparece como losango azul vazado e fica fora da média e da tendência (EF_03 RG10.1, EF_07 RG10). Próxima tarefa: cluster por série, em qualquer combinação, ocupando a série do plano (EF_02 RG16.3 e seção 6).
 - **Teto de reps:** quando o atleta atinge o limite superior da faixa no Top Set 1, o card "Último treino" avisa, no treino seguinte, que dá para subir a carga, se o esforço não passou do alvo (EF_02 RG21). É só aviso: o peso salvo nunca muda sozinho.
 
 ### Avisos de treino
@@ -89,7 +90,7 @@ O sistema implementa o modelo de séries **v6** (2 Top Sets + Back-off). O plano
 
 | Cor | Uso |
 |---|---|
-| Azul do sistema | Informação normal |
+| Azul do sistema | Informação normal; sugestões de campo; Cluster Set nos gráficos de Progressão e Powerlifter |
 | Verde | Só "dá para subir a carga" |
 | Âmbar | Só atenção: fadiga (RG22) e regressão (RG30) |
 | Cinza | Observações, textos de apoio e Deload (escolha do atleta) |

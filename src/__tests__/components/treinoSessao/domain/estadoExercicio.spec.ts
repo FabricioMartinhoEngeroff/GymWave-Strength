@@ -14,6 +14,15 @@ import {
   exercicioConcluido,
   sanitizeExerciseState,
   seriesExtrasDoTopSet,
+  adicionarBloco,
+  blocoVazio,
+  blocoValido,
+  blocosVazios,
+  editarBloco,
+  podeRemoverBloco,
+  removerBloco,
+  temProgresso,
+  type BlocoCluster,
   type ExerciseState,
 } from "../../../../components/treinoSessao/domain/estadoExercicio";
 import type { ExercicioSessao } from "../../../../data/sessionExercises";
@@ -132,5 +141,95 @@ describe("estadoExercicio — domain", () => {
   it("sanitizeExerciseState completa rascunho antigo ou corrompido", () => {
     const s = sanitizeExerciseState({ topSetKg: "90", clusterSeries: null, seriesValidas: 9 } as unknown as Partial<ExerciseState>);
     expect(s).toMatchObject({ topSetKg: "90", clusterSeries: [], seriesValidas: 2, clusterActiveSerie: 1 });
+  });
+
+  describe("Cluster Set dinâmico (RG16)", () => {
+    const b = (kg: string, reps: string): BlocoCluster => ({ kg, reps });
+    const sug = (kg: string, reps = ""): BlocoCluster => ({ kg, reps, kgSugerido: true });
+
+    it("sem clusterBlocos cada série começa com 3 blocos vazios", () => {
+      const p = ativarCluster(estado(), EX);
+      expect(p.clusterSeries).toEqual(blocosVazios(3));
+      expect(p.clusterSeries2).toHaveLength(3);
+      expect(blocosVazios()).toHaveLength(3);
+    });
+
+    it.each([4, 6, 8])("com clusterBlocos %i começa com o número do plano", (n) => {
+      expect(ativarCluster(estado(), { ...EX, clusterBlocos: n }).clusterSeries).toHaveLength(n);
+    });
+
+    describe("+ bloco", () => {
+      it("acrescenta um bloco vazio no fim", () => {
+        expect(adicionarBloco([b("", ""), b("", ""), b("", "")])).toEqual(blocosVazios(4));
+      });
+
+      it("não passa de 6", () => {
+        const seis = blocosVazios(6);
+        expect(adicionarBloco(seis)).toBe(seis);
+      });
+
+      it("bloco novo já vem com o peso do Bloco 1 sugerido", () => {
+        expect(adicionarBloco([b("16", "3"), sug("16")])).toEqual([b("16", "3"), sug("16"), sug("16")]);
+      });
+    });
+
+    describe("× remover bloco vazio", () => {
+      it("remove só bloco vazio, nunca o último que resta", () => {
+        const blocos = [b("16", "3"), b("", ""), b("16", "3")];
+        expect(podeRemoverBloco(blocos, 1)).toBe(true);
+        expect(removerBloco(blocos, 1)).toEqual([b("16", "3"), b("16", "3")]);
+        expect(podeRemoverBloco(blocos, 0)).toBe(false);
+        expect(removerBloco(blocos, 0)).toBe(blocos);
+        expect(podeRemoverBloco([b("", "")], 0)).toBe(false);
+      });
+
+      it("bloco só com peso sugerido é vazio e pode sair", () => {
+        expect(blocoVazio(sug("16"))).toBe(true);
+        expect(podeRemoverBloco([b("16", ""), sug("16")], 1)).toBe(true);
+        expect(blocoVazio(b("16", ""))).toBe(false);
+        expect(blocoVazio(sug("16", "3"))).toBe(false);
+      });
+    });
+
+    describe("peso sugerido nos blocos seguintes", () => {
+      it("digitar o peso do Bloco 1 sugere nos blocos sem peso digitado", () => {
+        expect(editarBloco([b("", ""), b("", "3"), b("", "")], 0, { kg: "16" })).toEqual([b("16", ""), sug("16", "3"), sug("16")]);
+      });
+
+      it("mudar o Bloco 1 atualiza as sugestões, mas não o peso digitado", () => {
+        const blocos = [b("16", "3"), b("14", ""), sug("16")];
+        expect(editarBloco(blocos, 0, { kg: "18" })).toEqual([b("18", "3"), b("14", ""), sug("18")]);
+      });
+
+      it("digitar outro peso num bloco trava o bloco", () => {
+        const travado = editarBloco([b("16", ""), sug("16"), sug("16")], 2, { kg: "14" });
+        expect(travado).toEqual([b("16", ""), sug("16"), b("14", "")]);
+        expect(editarBloco(travado, 0, { kg: "18" })[2]).toEqual(b("14", ""));
+      });
+
+      it("reps no bloco sugerido mantém a sugestão do peso", () => {
+        expect(editarBloco([b("16", ""), sug("16")], 1, { reps: "3" })).toEqual([b("16", ""), sug("16", "3")]);
+      });
+
+      it("apagar o peso do Bloco 1 apaga as sugestões", () => {
+        expect(editarBloco([b("16", "3"), sug("16", "3"), b("14", "")], 0, { kg: "" })).toEqual([b("", "3"), b("", "3"), b("14", "")]);
+      });
+
+      it("peso sugerido com reps conta como bloco válido; sem reps, não", () => {
+        expect(blocoValido(sug("16", "3"))).toBe(true);
+        expect(blocoValido(sug("16"))).toBe(false);
+      });
+
+      it("só sugestão não é progresso (sem [alteracoes_nao_salvas])", () => {
+        const s = estado({ tecnica: "RP", clusterSeries: [b("", ""), sug("16"), sug("16")] });
+        expect(temProgresso({ ...s, tecnica: null, clusterSeries: s.clusterSeries })).toBe(false);
+        expect(temProgresso({ ...s, tecnica: null, clusterSeries: [b("16", ""), sug("16")] })).toBe(true);
+      });
+
+      it("o rascunho guarda a sugestão", () => {
+        const s = sanitizeExerciseState({ clusterSeries: [{ kg: "16", reps: "3" }, { kg: "16", reps: "", kgSugerido: true }] });
+        expect(s.clusterSeries).toEqual([b("16", "3"), sug("16")]);
+      });
+    });
   });
 });

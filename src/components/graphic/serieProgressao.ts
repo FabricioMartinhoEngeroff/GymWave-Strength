@@ -9,14 +9,19 @@ export type PontoGrafico = {
   topSet: number;
   media4: number;
   isDeload: boolean;
+  /** Linhas do tooltip quando a sessão foi em Cluster Set (vazio nas demais, EF_03 RG10.1). */
+  cluster: string[];
 };
+
+/** Deload e Cluster Set ficam fora da média e da tendência (RG10, RG10.1). */
+export const pontoNormal = (p: Pick<PontoGrafico, "isDeload" | "cluster">): boolean => !p.isDeload && p.cluster.length === 0;
 
 const media = (nums: number[]): number => {
   if (nums.length === 0) return 0;
   return nums.reduce((acc, v) => acc + v, 0) / nums.length;
 };
 
-/** Um ponto por data; a média das 4 últimas ignora deload (RG10). */
+/** Um ponto por data; a média das 4 últimas ignora deload e cluster (RG10, RG10.1). */
 export function montarSeriePorData(
   dados: RegistroGraficoRaw[],
   ciclosSelecionados: string[]
@@ -38,10 +43,11 @@ export function montarSeriePorData(
     pesos: d.pesos,
     topSet: d.topSet,
     isDeload: !!d.isDeload,
+    cluster: d.cluster ?? [],
   }));
 
   return pontosBase.map((p, i) => {
-    const normais = pontosBase.slice(0, i + 1).filter((x) => !x.isDeload).slice(-4);
+    const normais = pontosBase.slice(0, i + 1).filter(pontoNormal).slice(-4);
     return { ...p, media4: media((normais.length > 0 ? normais : [p]).map((x) => x.topSet)) };
   });
 }

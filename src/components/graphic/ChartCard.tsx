@@ -29,7 +29,7 @@ import {
 } from "phosphor-react";
 import type { RegistroGraficoRaw } from "../../hooks/useDadosTreino";
 import { mensagens } from "../mensagens/mensagens";
-import { montarSeriePorData, type PontoGrafico } from "./serieProgressao";
+import { montarSeriePorData, pontoNormal, type PontoGrafico } from "./serieProgressao";
 import {
   Card,
   CardHeader,
@@ -71,7 +71,7 @@ const renderizarLinhasSeries = (pesosUsados: number[]): ReactElement[] =>
 /**
  * Conteúdo do Tooltip personalizado: exibe data, linhas de séries, total e média.
  */
-const CustomTooltip = ({
+export const TooltipProgressao = ({
   active,
   payload,
 }: TooltipContentProps<ValueType, NameType>): ReactElement | null => {
@@ -114,20 +114,33 @@ const CustomTooltip = ({
       {graf.isDeload && (
         <p style={{ margin: "4px 0 0 0", color: "#f87171", fontWeight: 600 }}>⬇ Deload (1 série)</p>
       )}
+      {graf.cluster?.map((linha) => (
+        <p key={linha} style={{ margin: "4px 0 0 0", color: COR_CLUSTER_TEXTO, fontWeight: 600 }}>{linha}</p>
+      ))}
     </div>
   );
 };
 
 const COR_DELOAD = "#dc2626";
+/** Azul do sistema (o mesmo da linha da média): Cluster Set não ganha cor nova (RG10.1). */
+const COR_CLUSTER = "#2962FF";
+const COR_CLUSTER_TEXTO = "#93b4ff";
+
+/** Losango vazado centrado em (cx, cy). */
+const losango = (cx: number, cy: number, r: number) => `${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`;
 
 interface PontoProps { cx?: number; cy?: number; payload?: PontoGrafico; raio: number }
 
-/** Ponto da linha; deload é um círculo vermelho vazado (RG10). */
-function Ponto({ cx, cy, payload, raio }: PontoProps) {
+/** Ponto da linha; deload é um círculo vermelho vazado (RG10); Cluster Set, um losango azul vazado (RG10.1). */
+export function PontoProgressao({ cx, cy, payload, raio }: PontoProps) {
   if (cx === undefined || cy === undefined) return null;
-  return payload?.isDeload ? (
-    <circle cx={cx} cy={cy} r={5} fill="rgba(220,38,38,0.15)" stroke={COR_DELOAD} strokeWidth={1.5} />
-  ) : (
+  if (payload?.isDeload) {
+    return <circle cx={cx} cy={cy} r={5} fill="rgba(220,38,38,0.15)" stroke={COR_DELOAD} strokeWidth={1.5} />;
+  }
+  if (payload?.cluster?.length) {
+    return <polygon data-testid="ponto-cluster" points={losango(cx, cy, 6)} fill="rgba(41,98,255,0.15)" stroke={COR_CLUSTER} strokeWidth={1.5} />;
+  }
+  return (
     <circle cx={cx} cy={cy} r={raio} fill="#fff" stroke="#00C853" strokeWidth={2.5} />
   );
 }
@@ -244,7 +257,7 @@ export function ChartCard({
               />
 
               <RechartsTooltip
-                content={(props) => <CustomTooltip {...props} />}
+                content={(props) => <TooltipProgressao {...props} />}
                 cursor={{ stroke: "#444", strokeWidth: 1 }}
               />
 
@@ -256,7 +269,7 @@ export function ChartCard({
                 strokeWidth={2.5}
                 fill={`url(#${gradientId})`}
                 dot={({ key, cx, cy, payload }) => (
-                  <Ponto key={key} cx={cx} cy={cy} payload={payload} raio={isMobile ? 2.5 : 3} />
+                  <PontoProgressao key={key} cx={cx} cy={cy} payload={payload} raio={isMobile ? 2.5 : 3} />
                 )}
                 activeDot={{ r: 6 }}
               />
@@ -295,6 +308,17 @@ export function ChartCard({
           Deload (1 série)
         </p>
       )}
+      {serie.some((p) => p.cluster.length > 0) && (
+        <p
+          data-testid="chart-card-cluster"
+          style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, margin: "6px 0 0", fontSize: 12, color: COR_CLUSTER_TEXTO }}
+        >
+          <svg width={12} height={12} aria-hidden>
+            <polygon points={losango(6, 6, 5)} fill="rgba(41,98,255,0.15)" stroke={COR_CLUSTER} strokeWidth={1.5} />
+          </svg>
+          Cluster Set
+        </p>
+      )}
     </Card>
   );
 }
@@ -303,7 +327,7 @@ type Tendencia = { texto: string; tone: "up" | "down" | "flat" };
 
 function useTendencia(serie: PontoGrafico[]): Tendencia | null {
   return useMemo(() => {
-    const normais = serie.filter((p) => !p.isDeload);
+    const normais = serie.filter(pontoNormal);
     if (normais.length < 2) return null;
     const atual = normais[normais.length - 1]?.topSet ?? 0;
     const anterior = normais[normais.length - 2]?.topSet ?? 0;

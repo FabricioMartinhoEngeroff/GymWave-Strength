@@ -114,6 +114,21 @@ describe("montarRegistro — domain", () => {
     expect(r?.legado).toMatchObject({ pesos: ["100", "90"], reps: ["4", "3"] });
   });
 
+  it("cluster dinâmico: bloco vazio no meio e peso só sugerido não são gravados; formato igual (RG16)", () => {
+    const r = montar({
+      tecnica: "RP", tecnicaConfirmed: true, seriesValidas: 1, clusterRpe: 9,
+      clusterSeries: [
+        { kg: "16", reps: "3" }, { kg: "", reps: "" }, { kg: "16", reps: "3", kgSugerido: true },
+        { kg: "16", reps: "3", kgSugerido: true }, { kg: "16", reps: "", kgSugerido: true },
+      ],
+    });
+    expect(r?.registro.clusterSeries).toEqual([{ kg: 16, reps: 3 }, { kg: 16, reps: 3 }, { kg: 16, reps: 3 }]);
+    expect(r?.registro.clusterSeries2).toBeUndefined();
+    expect(paraRegistro(r!.registro).series).toEqual([
+      { tipo: "cluster1", kg: 16, reps: 3 }, { tipo: "cluster1", kg: 16, reps: 3 }, { tipo: "cluster1", kg: 16, reps: 3, rpe: 9 },
+    ]);
+  });
+
   it("grava o RPE só das séries que existem no registro", () => {
     const comRpe = { topSetRpe: 8, backoffRpe: 9, extraRpe: 10, serie4Rpe: 9.5 };
     expect(montar({ ...FEITO, ...comRpe })?.registro).toMatchObject({ topSetRpe: 8, backoffRpe: 9, extraRpe: undefined, serie4Rpe: undefined });

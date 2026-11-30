@@ -127,14 +127,14 @@ describe("TreinoSessao — RPE/RIR por série", () => {
       expect(painel()).not.toHaveTextContent(/RPE|RIR/);
     });
 
-    it("Cluster Set: no último bloco de cada série", () => {
+    it("Cluster Set: na linha da leitura de cada série", () => {
       historico(7, {
         tecnica: "RP", topSetKg: 0, topSetReps: 0, backoffKg: 0, backoffReps: 0, clusterRpe: 9, clusterRpe2: 10,
         clusterSeries: [{ kg: 100, reps: 4 }, { kg: 100, reps: 3 }], clusterSeries2: [{ kg: 95, reps: 2 }],
       });
       abrir();
-      expect(painel()).toHaveTextContent(/100kg × 4 reps\s*Cluster S1 · B2\s*100kg × 3 reps · RPE 9 · RIR 1/);
-      expect(painel()).toHaveTextContent("95kg × 2 reps · RPE 10 · RIR 0");
+      expect(painel()).toHaveTextContent(/Cluster S1\s*4\+3 = 7 reps · 100 kg · 700 kg·reps · RPE 9 · RIR 1\s*B1\s*100kg × 4 reps\s*B2\s*100kg × 3 reps\s*Cluster S2/);
+      expect(painel()).toHaveTextContent("2 = 2 reps · 95 kg · 190 kg·reps · RPE 10 · RIR 0");
     });
   });
 

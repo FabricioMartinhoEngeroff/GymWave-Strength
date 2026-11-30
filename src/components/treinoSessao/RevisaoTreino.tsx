@@ -1,6 +1,7 @@
+import { resumoCluster as resumoDosBlocos, textoPesoCluster, textoRepsCluster } from "../../utils/cluster";
 import { rotuloEsforco, type EscalaEsforco } from "../../utils/esforco";
 import { Card, GhostBtn, Label, SaveBtn } from "./TreinoSessao.styles";
-import { blocoValido, topSetFeito, type ExerciseState } from "./domain/estadoExercicio";
+import { topSetFeito, type ExerciseState } from "./domain/estadoExercicio";
 import { seriesFeitas } from "./domain/seriesFeitas";
 import type { SessaoTreino } from "./hooks/useSessaoTreino";
 
@@ -18,10 +19,10 @@ function resumoCluster(s: ExerciseState, escala: EscalaEsforco): string {
     { blocos: s.clusterSeries, rpe: s.clusterRpe },
     { blocos: s.clusterSeries2, rpe: s.clusterRpe2 },
   ]
-    .map(({ blocos, rpe }) => ({
-      txt: blocos.filter(blocoValido).map((b, i) => `B${i + 1}: ${b.kg}kg × ${b.reps}reps`).join(" · "),
-      rpe,
-    }))
+    .map(({ blocos, rpe }) => {
+      const r = resumoDosBlocos(blocos);
+      return { txt: r ? `${textoRepsCluster(r)} · ${textoPesoCluster(r)}` : "", rpe };
+    })
     .filter(({ txt }) => txt !== "")
     .map(({ txt, rpe }, si) => `Cluster S${si + 1} — ${txt}${esforco(rpe, escala)}`)
     .join("  |  ");

@@ -42,6 +42,7 @@ Qualquer usuário autenticado com dados registrados possui acesso.
 - **RG10** – O badge `[↓ carga]` é exibido no card do grupo muscular quando o tonnage (peso × reps) caiu entre o período anterior e o atual em ≥ 2 exercícios daquele grupo. Sessões em deload são ignoradas (RG11).
 - **RG11** – **Deload:** o volume do deload conta só a série feita (EF_02 RG15) e o card do músculo exibe o badge `deload` quando há ao menos um exercício em deload no período atual, para explicar a queda de volume. Deload não gera `[estagnado]` nem `[↓ carga]`.
 - **RG12** – **Só conta o que foi feito:** série sem peso ou sem repetições não soma volume nem conta como série válida (EF_02 RG24).
+- **RG13** – **Cluster Set:** o volume do exercício em cluster é a soma de todos os blocos preenchidos e cada série cluster não vazia conta **1 série válida**, tenha 2, 3, 4 ou mais blocos (EF_02 RG16). Ex.: 3 blocos de 16 kg × 3 reps = 144 kg·reps e 1 série. Blocos vazios, no fim ou no meio, são ignorados. No Gráfico de Volume Load da aba Gráficos, a técnica é nomeada **"Cluster Set"** na legenda e no tooltip (EF_03 RG7); nunca "RP", que é só o valor gravado.
 
 ---
 

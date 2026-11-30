@@ -133,3 +133,9 @@ Cartão central sobre fundo escurecido: ícone, título, texto, lista de itens (
 | Identificador | Título | Texto |
 |---|---|---|
 | `[tela_erro]` | Algo deu errado | Seus dados estão salvos neste aparelho. Recarregue para continuar; se o erro voltar, baixe um backup. |
+
+### 5.4 Balões de ajuda (só leitura, texto neutro)
+
+| Identificador | Título (nome acessível) | Texto | Onde |
+|---|---|---|---|
+| `[ajuda_cluster]` | O que é Cluster Set? | **O que é:** uma série quebrada em blocos curtos, com pausas curtas entre eles, na mesma carga (ex.: 3 blocos de 3 reps). · **Como anotar:** peso e reps de cada bloco; blocos vazios são ignorados e dá para usar 2, 3 ou mais blocos. · **Como conta:** 3+3+3 = 9 reps, 1 série válida; o volume é a soma de todos os blocos. · Cada série do exercício pode ser cluster ou direta, em qualquer combinação, inclusive mais de um cluster. · **Nos gráficos:** a sessão com o Top Set 1 em cluster aparece com losango azul e fica fora da média e da tendência de progressão. | EF_02 RG16.3 R15 (próxima tarefa, ainda não implementado) |

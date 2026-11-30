@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { RegistroTreino } from "../types/TrainingData";
+import { linhasClusterTooltip } from "../utils/cluster";
 import { formatarBR, parseDataBR } from "../utils/datas";
 import { serieFeita, volumeESeriesDoRegistro } from "../utils/seriesValidas";
 import { carregarDados, carregarLogbookCompleto } from "../utils/storage";
@@ -16,6 +17,8 @@ export interface RegistroGraficoRaw {
   volumeLoad: number; // soma de (peso × reps) de todas as séries válidas da sessão
   tecnica?: "RP" | null;
   isDeload?: boolean;
+  /** Sessão em Cluster Set: uma linha por série com a soma das reps (EF_03 RG10.1). */
+  cluster?: string[];
 }
 
 export type DadosAgrupados = Record<string, RegistroGraficoRaw[]>;
@@ -130,6 +133,7 @@ export function useDadosTreino(): DadosAgrupados {
           volumeLoad,
           tecnica: reg.tecnica ?? null,
           isDeload: reg.isDeload ?? false,
+          ...(temClusterSeries && { cluster: linhasClusterTooltip([reg.clusterSeries, reg.clusterSeries2]) }),
         });
       });
     });
