@@ -22,9 +22,11 @@ import { avisarErro } from "../../mensagens/avisarErro";
 import { mensagens } from "../../mensagens/mensagens";
 import { conquistasDoTreino } from "../domain/conquistas";
 import {
+  abrirProximaSerie,
+  alternarModoSerie,
   ativarCluster,
   ativarDeload,
-  clusterCompleto,
+  chipClusterAtivo,
   desativarCluster,
   desativarDeload,
   emptyExerciseState,
@@ -40,7 +42,9 @@ import {
   topSet2NaoFeito,
   topSetFeito,
   type PatchExercicio,
+  type SerieId,
 } from "../domain/estadoExercicio";
+import type { DestinoCluster } from "../blocks/tipos";
 import { montarRegistro } from "../domain/montarRegistro";
 import { pendenciasDoTreino, seriesSemEsforco } from "../domain/pendencias";
 import { clearDraft, loadDraft, rascunhoCombina, saveDraft, type EstadosDaSessao } from "../domain/rascunho";
@@ -54,7 +58,7 @@ export interface ResumoTreino {
   subirPeso: number;
 }
 
-const SEM_AVISOS = { topSet: false, backoff: false, tecnica: false, esforco: false };
+const SEM_AVISOS = { topSet: false, backoff: false, esforco: false };
 type Avisos = typeof SEM_AVISOS;
 
 const VAZIO = emptyExerciseState();
@@ -205,11 +209,12 @@ export function useSessaoTreino(onUnsavedChanges?: (has: boolean) => void) {
   );
   const topKg = parseFloat(state.topSetKg) || 0;
   const topReps = parseInt(state.topSetReps) || 0;
-  // Deload não é desempenho: não disputa recorde (RG15).
-  const superaPr = !state.isDeload && maxHistPr > 0 && topKg > 0 && topReps > 0 && calcEpley(topKg, topReps) > maxHistPr;
+  // Deload não é desempenho: não disputa recorde (RG15). Top Set 1 em cluster também não (R5).
+  const topSetDireto = !state.isDeload && !state.cluster.top1;
+  const superaPr = topSetDireto && maxHistPr > 0 && topKg > 0 && topReps > 0 && calcEpley(topKg, topReps) > maxHistPr;
   // Banner ao vivo: teto da faixa OU superação do PR histórico.
   const prAtivo =
-    !!currentEx && !state.isDeload && !state.topSetConfirmed && topKg > 0 && topReps > 0 &&
+    !!currentEx && topSetDireto && !state.topSetConfirmed && topKg > 0 && topReps > 0 &&
     (topReps >= currentEx.faixaTopSet[1] || superaPr);
 
   const fadiga = useMemo(
@@ -236,28 +241,43 @@ export function useSessaoTreino(onUnsavedChanges?: (has: boolean) => void) {
     if (ok) atualizar({ backoffConfirmed: true });
   }
 
-  /** Abre a série do cluster; a Série 2 exige ao menos um bloco válido na Série 1. */
-  function abrirSerieCluster(n: 1 | 2) {
-    const ok = n === 1 || serieClusterTemBloco(state.clusterSeries);
-    avisar("tecnica", !ok);
-    if (ok) atualizar({ clusterActiveSerie: n });
+  /** Aviso de preenchimento da série (o Top Set 1 e o Top Set 2 têm o seu; R13: só nela). */
+  const avisoDa = (serie: SerieId): keyof Avisos | null => (serie === "top1" ? "topSet" : serie === "top2" ? "backoff" : null);
+
+  /**
+   * Confirma a série em cluster (≥ 1 bloco válido) e, com destino, abre a próxima série
+   * em cluster ou direta (R18). Back-off e Séries 3 e 4 não têm confirmação: só o destino.
+   */
+  function confirmarCluster(serie: SerieId, destino?: DestinoCluster) {
+    if (!currentEx) return;
+    const ok = serieClusterTemBloco(state.blocos[serie]);
+    const aviso = avisoDa(serie);
+    if (aviso) avisar(aviso, !ok);
+    if (!ok) return;
+    const confirma: PatchExercicio =
+      serie === "top1" ? { topSetConfirmed: true, skipped: false, prConfirmado: false } : serie === "top2" ? { backoffConfirmed: true } : {};
+    const confirmado = { ...state, ...confirma };
+    atualizar({ ...confirma, ...(destino && abrirProximaSerie(confirmado, currentEx, serie, destino, referencia)) });
   }
 
-  function confirmTecnica() {
-    const ok = clusterCompleto(state);
-    avisar("tecnica", !ok);
-    if (ok) atualizar({ tecnicaConfirmed: true, skipped: false });
+  /** Seletor "Direto | Cluster" de uma série (R1, R9, R12). */
+  function alternarModo(serie: SerieId) {
+    if (!currentEx) return;
+    const aviso = avisoDa(serie);
+    if (aviso) avisar(aviso, false);
+    atualizar(alternarModoSerie(state, currentEx, serie, referencia));
   }
 
+  /** Chip Cluster Set: atalho que liga (ou desliga) o cluster em todas as séries do plano (R6). */
   function alternarCluster() {
     if (!currentEx) return;
-    avisar("tecnica", false);
-    atualizar(state.tecnica ? desativarCluster(state, currentEx, referencia) : ativarCluster(state, currentEx));
+    setAvisos((prev) => ({ ...prev, topSet: false, backoff: false }));
+    atualizar(chipClusterAtivo(state) ? desativarCluster(state, currentEx, referencia) : ativarCluster(state, currentEx));
   }
 
   function alternarDeload() {
     if (!currentEx) return;
-    atualizar(state.isDeload ? desativarDeload(state, currentEx, referencia) : ativarDeload(state, currentEx, referencia));
+    atualizar(state.isDeload ? desativarDeload(state, currentEx, referencia) : ativarDeload(state));
   }
 
   // ── Navegação ─────────────────────────────────────────────────────────────
@@ -293,17 +313,13 @@ export function useSessaoTreino(onUnsavedChanges?: (has: boolean) => void) {
   }
 
   function avancar() {
-    if (state.tecnica) {
-      if (!state.tecnicaConfirmed) return avisar("tecnica", true);
-    } else {
-      if (!topSetFeito(state)) {
-        atualizar({ topSetConfirmed: false });
-        return avisar("topSet", true);
-      }
-      if (temTopSet2(state) && !topSet2Feito(state) && !topSet2NaoFeito(state)) {
-        atualizar({ backoffConfirmed: false });
-        return avisar("backoff", true);
-      }
+    if (!topSetFeito(state)) {
+      atualizar({ topSetConfirmed: false });
+      return avisar("topSet", true);
+    }
+    if (temTopSet2(state) && !topSet2Feito(state) && !topSet2NaoFeito(state)) {
+      atualizar({ backoffConfirmed: false });
+      return avisar("backoff", true);
     }
     if (esforcoCompleto()) nextExercise();
   }
@@ -405,7 +421,7 @@ export function useSessaoTreino(onUnsavedChanges?: (has: boolean) => void) {
     concluido: (nome: string) => exercicioConcluido(states[nome]),
     // edição
     atualizar, editarTopSet, editarTopSet2,
-    confirmTopSet, confirmBackoff, abrirSerieCluster, confirmTecnica, alternarCluster, alternarDeload,
+    confirmTopSet, confirmBackoff, confirmarCluster, alternarModo, alternarCluster, alternarDeload,
     // navegação
     irPara, nextExercise, prevExercise, skipExercise, avancar,
     mostrarRevisao, abrirRevisao, fecharRevisao, editarDaRevisao,

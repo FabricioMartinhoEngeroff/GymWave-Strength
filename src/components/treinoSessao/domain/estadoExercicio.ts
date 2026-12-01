@@ -11,6 +11,13 @@ export interface BlocoCluster {
   kgSugerido?: boolean;
 }
 
+/** Séries do plano, na ordem: Top Set 1, Top Set 2, Back-off ou Série 3 (slot "extra") e Série 4. */
+export type SerieId = "top1" | "top2" | "extra" | "serie4";
+export const SERIES: readonly SerieId[] = ["top1", "top2", "extra", "serie4"];
+
+/** Um valor por série (modo cluster ligado, blocos…). */
+export type PorSerie<T> = Record<SerieId, T>;
+
 export interface ExerciseState {
   topSetKg: string;
   topSetReps: string;
@@ -21,22 +28,19 @@ export interface ExerciseState {
   serie4Kg: string;
   serie4Reps: string;
 
-  // ── Esforço (RPE) — nunca vem do último treino ──────────────────────────
+  // ── Esforço (RPE) — nunca vem do último treino; um por série, nos dois modos ──
   topSetRpe: number | null;
   backoffRpe: number | null;
   extraRpe: number | null;
   serie4Rpe: number | null;
-  clusterRpe: number | null;
-  clusterRpe2: number | null;
 
   seriesValidas: SeriesValidas;
   topSetConfirmed: boolean;
   backoffConfirmed: boolean;
-  tecnica: "RP" | null;
-  clusterSeries: BlocoCluster[];
-  clusterSeries2: BlocoCluster[];
-  clusterActiveSerie: 1 | 2;
-  tecnicaConfirmed: boolean;
+
+  // ── Cluster por série (EF_02 seção 6): os dois modos ficam guardados; só o ativo vale (R9) ──
+  cluster: PorSerie<boolean>;
+  blocos: PorSerie<BlocoCluster[]>;
 
   // ── Meta ─────────────────────────────────────────────────────────────────
   obs: string;
@@ -67,12 +71,21 @@ const RPE_VAZIO = {
   backoffRpe: null,
   extraRpe: null,
   serie4Rpe: null,
-  clusterRpe: null,
-  clusterRpe2: null,
 };
 
 /** Campo do esforço de uma série. */
 export type CampoRpe = keyof typeof RPE_VAZIO;
+
+/** Campos da série direta de cada série do plano. */
+export const CAMPOS = {
+  top1: { kg: "topSetKg", reps: "topSetReps", kgSug: "topSetKgIsSuggestion", repsSug: "topSetRepsSuggestion", rpe: "topSetRpe" },
+  top2: { kg: "backoffKg", reps: "backoffReps", kgSug: "backoffKgIsSuggestion", repsSug: "backoffRepsSuggestion", rpe: "backoffRpe" },
+  extra: { kg: "extraKg", reps: "extraReps", kgSug: "extraKgIsSuggestion", repsSug: "extraRepsSuggestion", rpe: "extraRpe" },
+  serie4: { kg: "serie4Kg", reps: "serie4Reps", kgSug: "serie4KgIsSuggestion", repsSug: "serie4RepsSuggestion", rpe: "serie4Rpe" },
+} as const satisfies Record<SerieId, { kg: keyof ExerciseState; reps: keyof ExerciseState; kgSug: keyof ExerciseState; repsSug: keyof ExerciseState; rpe: CampoRpe }>;
+
+const porSerie = <T>(valor: () => T): PorSerie<T> =>
+  ({ top1: valor(), top2: valor(), extra: valor(), serie4: valor() });
 
 /** Returns a blank ExerciseState with all suggestion flags off. */
 export function emptyExerciseState(): ExerciseState {
@@ -89,11 +102,8 @@ export function emptyExerciseState(): ExerciseState {
     seriesValidas: 2,
     topSetConfirmed: false,
     backoffConfirmed: false,
-    tecnica: null,
-    clusterSeries: [],
-    clusterSeries2: [],
-    clusterActiveSerie: 1,
-    tecnicaConfirmed: false,
+    cluster: porSerie(() => false),
+    blocos: porSerie((): BlocoCluster[] => []),
     obs: "",
     skipped: false,
     topSetKgIsSuggestion: false,
@@ -120,6 +130,27 @@ const paraBlocos = (v: unknown): BlocoCluster[] =>
     ? v.map(objeto).map((b) => ({ kg: texto(b.kg), reps: texto(b.reps), ...(b.kgSugerido === true && { kgSugerido: true }) }))
     : [];
 
+/** Rascunho do Cluster antigo (técnica com Série 1 e Série 2) vira cluster no Top Set 1 e no Top Set 2. */
+function clusterDoRascunho(raw: Record<string, unknown>): Pick<ExerciseState, "cluster" | "blocos"> {
+  const cluster = objeto(raw.cluster);
+  const blocos = objeto(raw.blocos);
+  const ligado = porSerie(() => false);
+  const lidos = porSerie((): BlocoCluster[] => []);
+  for (const serie of SERIES) {
+    ligado[serie] = cluster[serie] === true;
+    lidos[serie] = paraBlocos(blocos[serie]);
+  }
+  if (raw.tecnica === "RP" && !raw.cluster) {
+    const antigas = [paraBlocos(raw.clusterSeries), paraBlocos(raw.clusterSeries2)];
+    (["top1", "top2"] as const).forEach((serie, i) => {
+      if (antigas[i]!.length === 0) return;
+      ligado[serie] = true;
+      lidos[serie] = antigas[i]!;
+    });
+  }
+  return { cluster: ligado, blocos: lidos };
+}
+
 /** Completa um rascunho antigo ou estragado: campo de tipo inesperado volta ao padrão. */
 export function sanitizeExerciseState(bruto: unknown): ExerciseState {
   const raw = objeto(bruto);
@@ -134,12 +165,45 @@ export function sanitizeExerciseState(bruto: unknown): ExerciseState {
   return {
     ...(saida as unknown as ExerciseState),
     ...(Object.fromEntries(rpes.map((c) => [c, rpeDaTela(raw[c])])) as typeof RPE_VAZIO),
-    tecnica: raw.tecnica === "RP" ? "RP" : null,
-    clusterSeries: paraBlocos(raw.clusterSeries),
-    clusterSeries2: paraBlocos(raw.clusterSeries2),
-    clusterActiveSerie: raw.clusterActiveSerie === 2 ? 2 : 1,
+    ...clusterDoRascunho(raw),
     seriesValidas: normalizarSeriesValidas(raw.seriesValidas),
   };
+}
+
+// ─── Séries do plano ──────────────────────────────────────────────────────────
+
+/** Séries que o plano prevê (Deload vale só o Top Set 1). */
+export function seriesDoPlano(state: Pick<ExerciseState, "seriesValidas" | "isDeload">): SerieId[] {
+  if (state.isDeload || state.seriesValidas === 1) return ["top1"];
+  if (state.seriesValidas === 2) return ["top1", "top2"];
+  if (state.seriesValidas === 3) return ["top1", "top2", "extra"];
+  return ["top1", "top2", "extra", "serie4"];
+}
+
+export function nomeDaSerie(serie: SerieId, seriesValidas: SeriesValidas): string {
+  const nomes: Record<SerieId, string> = {
+    top1: "Top Set 1",
+    top2: "Top Set 2",
+    extra: seriesValidas === 4 ? "Série 3" : "Back-off",
+    serie4: "Série 4",
+  };
+  return nomes[serie];
+}
+
+/** A série seguinte do plano, ou null na última (R18). */
+export function proximaSerie(state: Pick<ExerciseState, "seriesValidas" | "isDeload">, serie: SerieId): SerieId | null {
+  const plano = seriesDoPlano(state);
+  return plano[plano.indexOf(serie) + 1] ?? null;
+}
+
+/** Alguma série em cluster (o registro leva `tecnica: "RP"`, R7). */
+export function algumCluster(state: ExerciseState): boolean {
+  return seriesDoPlano(state).some((s) => state.cluster[s]);
+}
+
+/** O chip Cluster Set fica marcado quando todas as séries do plano estão em cluster (R6). */
+export function chipClusterAtivo(state: ExerciseState): boolean {
+  return !state.isDeload && seriesDoPlano(state).every((s) => state.cluster[s]);
 }
 
 // ─── Sugestão do último treino ────────────────────────────────────────────────
@@ -175,13 +239,6 @@ export function estadoInicial(ex: ExercicioSessao, ultimo: RegistroExercicio | n
   };
 }
 
-const TOP_SET_1_VAZIO = {
-  topSetKg: "",
-  topSetReps: "",
-  topSetKgIsSuggestion: false,
-  topSetRepsSuggestion: false,
-} satisfies PatchExercicio;
-
 const TOP_SET_2_VAZIO = {
   backoffKg: "",
   backoffReps: "",
@@ -205,24 +262,30 @@ function camposDoLogbook<T extends PatchExercicio>(
 
 // ─── Espelho de peso ──────────────────────────────────────────────────────────
 
+/** Peso do Top Set 1 no modo ativo: o do Bloco 1 quando em cluster (R11). */
+function pesoDoTopSet1(state: ExerciseState): number {
+  return parseFloat(state.cluster.top1 ? (state.blocos.top1[0]?.kg ?? "") : state.topSetKg);
+}
+
 /**
  * Pesos que acompanham o Top Set 1 durante o treino (null = nada a mudar).
  *
- * Top Set 2 (slot "backoff" no modelo v6) usa sempre o mesmo peso do Top Set 1.
- * O espelho trava quando o usuário digita um valor próprio, quando o peso veio
- * salvo do logbook (backoffKgWasUserEdited) ou quando o bloco é confirmado.
+ * Top Set 2 (slot "backoff" no modelo v6) usa o mesmo peso do Top Set 1 direto; com o
+ * Top Set 1 em cluster, não copia (R11). O espelho trava quando o usuário digita um
+ * valor próprio, quando o peso veio salvo do logbook (backoffKgWasUserEdited) ou quando
+ * o bloco é confirmado.
  *
- * Back-off (slot "extra") = Top Set 1 × backoffPct (~90%), só com 3 válidas. Trava
- * do mesmo jeito (extraKgWasUserEdited): o cálculo só vale sem histórico.
+ * Back-off (slot "extra") = Top Set 1 × backoffPct (~90%; em cluster, do Bloco 1), só
+ * com 3 válidas. Trava do mesmo jeito (extraKgWasUserEdited): o cálculo só vale sem histórico.
  */
 export function espelharPesos(state: ExerciseState, ex: ExercicioSessao): PatchExercicio | null {
-  if (state.isDeload || state.tecnica) return null;
-  const topKg = parseFloat(state.topSetKg);
+  if (state.isDeload) return null;
+  const topKg = pesoDoTopSet1(state);
   if (isNaN(topKg) || topKg <= 0) return null;
 
   const patch: PatchExercicio = {};
   const top2 = String(topKg);
-  if (!state.backoffKgWasUserEdited && !state.backoffConfirmed && state.backoffKg !== top2) {
+  if (!state.cluster.top1 && !state.backoffKgWasUserEdited && !state.backoffConfirmed && state.backoffKg !== top2) {
     Object.assign(patch, { backoffKg: top2, backoffKgIsSuggestion: true });
   }
   const backoff = String(Math.round(topKg * ex.backoffPct));
@@ -232,9 +295,9 @@ export function espelharPesos(state: ExerciseState, ex: ExercicioSessao): PatchE
   return Object.keys(patch).length > 0 ? patch : null;
 }
 
-/** 4 válidas sem histórico: Série 3 e 4 partem do Top Set 1 confirmado (mesma carga e reps). */
+/** 4 válidas sem histórico: Série 3 e 4 partem do Top Set 1 direto confirmado (mesma carga e reps). */
 export function seriesExtrasDoTopSet(state: ExerciseState, kg: number, reps: number): PatchExercicio {
-  if (state.seriesValidas !== 4 || state.isDeload || state.tecnica || state.extraKgWasUserEdited) return {};
+  if (state.seriesValidas !== 4 || state.isDeload || state.cluster.top1 || state.extraKgWasUserEdited) return {};
   return {
     ...(state.extraKg === "" && { extraKg: String(kg), extraKgIsSuggestion: true }),
     ...(state.extraReps === "" && { extraReps: String(reps), extraRepsSuggestion: true }),
@@ -243,18 +306,21 @@ export function seriesExtrasDoTopSet(state: ExerciseState, kg: number, reps: num
   };
 }
 
-// ─── Troca de modo (Cluster Set / Deload) ─────────────────────────────────────
+// ─── Blocos do Cluster Set (RG16) ─────────────────────────────────────────────
 
 /** Blocos vazios do Cluster Set (padrão 3; o plano pode pedir outro número, ex.: 24 reps em blocos de 4 → 6). */
 export function blocosVazios(n = BLOCOS_CLUSTER_PADRAO): BlocoCluster[] {
   return Array.from({ length: n }, () => ({ kg: "", reps: "" }));
 }
 
-// ─── Blocos do Cluster Set (RG16) ─────────────────────────────────────────────
-
 /** Sem reps e sem peso digitado (peso só sugerido não conta). */
 export function blocoVazio(b: BlocoCluster): boolean {
   return b.reps === "" && (b.kg === "" || b.kgSugerido === true);
+}
+
+/** Peso digitado e reps vazias: o bloco fica fora da soma (aviso só nesta série, R13). */
+export function blocoSemReps(b: BlocoCluster): boolean {
+  return parseFloat(b.kg) > 0 && !b.kgSugerido && !(parseInt(b.reps) > 0);
 }
 
 /** O que o Bloco 1 sugere a um bloco seguinte que ainda não tem peso digitado. */
@@ -287,48 +353,88 @@ export function removerBloco(blocos: BlocoCluster[], i: number): BlocoCluster[] 
   return podeRemoverBloco(blocos, i) ? blocos.filter((_, j) => j !== i) : blocos;
 }
 
-const CLUSTER_VAZIO = {
-  tecnica: null,
-  clusterSeries: [],
-  clusterSeries2: [],
-  clusterActiveSerie: 1,
-  tecnicaConfirmed: false,
-} satisfies PatchExercicio;
+// ─── Troca de modo (por série, chip Cluster Set, Deload) ──────────────────────
 
+/** A série não vale como feita até ser confirmada de novo (só o Top Set 1 e o Top Set 2 confirmam). */
+function desconfirmar(serie: SerieId): PatchExercicio {
+  if (serie === "top1") return { topSetConfirmed: false, prConfirmado: false };
+  if (serie === "top2") return { backoffConfirmed: false };
+  return {};
+}
+
+/** Liga o cluster em várias séries: os blocos já digitados ficam (R9); sem nada, abre os do plano vazios. */
+function ligar(state: ExerciseState, ex: ExercicioSessao, series: SerieId[]): PatchExercicio {
+  const cluster = { ...state.cluster };
+  const blocos = { ...state.blocos };
+  let patch: PatchExercicio = { isDeload: false };
+  for (const serie of series) {
+    if (cluster[serie]) continue;
+    cluster[serie] = true;
+    if (blocos[serie].every(blocoVazio)) blocos[serie] = blocosVazios(ex.clusterBlocos);
+    patch = { ...patch, ...desconfirmar(serie), [CAMPOS[serie].rpe]: null };
+  }
+  return { ...patch, cluster, blocos };
+}
+
+/** Volta séries para o direto: os campos diretos ficam como estavam (sugestão do último treino direto, R10). */
+function desligar(state: ExerciseState, ex: ExercicioSessao, series: SerieId[], ultimo: RegistroExercicio | null): PatchExercicio {
+  const cluster = { ...state.cluster };
+  let patch: PatchExercicio = {};
+  for (const serie of series) {
+    if (!cluster[serie]) continue;
+    cluster[serie] = false;
+    const { kg, reps, kgSug, repsSug } = CAMPOS[serie];
+    const semDireto = state[kg] === "" && state[reps] === "";
+    patch = {
+      ...patch,
+      ...desconfirmar(serie),
+      [CAMPOS[serie].rpe]: null,
+      ...(semDireto && camposDoLogbook({ [kg]: "", [reps]: "", [kgSug]: false, [repsSug]: false }, state, ex, ultimo)),
+    };
+  }
+  return { ...patch, cluster };
+}
+
+/** Seletor de modo da série (R1, R9, R12): troca só ela e limpa só o esforço dela. */
+export function alternarModoSerie(state: ExerciseState, ex: ExercicioSessao, serie: SerieId, ultimo: RegistroExercicio | null): PatchExercicio {
+  return state.cluster[serie] ? desligar(state, ex, [serie], ultimo) : ligar(state, ex, [serie]);
+}
+
+/** Chip Cluster Set (R6): liga o cluster em todas as séries do plano. */
 export function ativarCluster(state: ExerciseState, ex: ExercicioSessao): PatchExercicio {
-  return {
-    ...TOP_SET_1_VAZIO,
-    ...TOP_SET_2_VAZIO,
-    ...CLUSTER_VAZIO,
-    ...RPE_VAZIO,
-    tecnica: "RP",
-    isDeload: false,
-    clusterSeries: blocosVazios(ex.clusterBlocos),
-    clusterSeries2: state.seriesValidas === 1 ? [] : blocosVazios(ex.clusterBlocos),
-    topSetConfirmed: false,
-    backoffConfirmed: false,
-  };
+  return ligar({ ...state, isDeload: false }, ex, seriesDoPlano({ ...state, isDeload: false }));
 }
 
-/** Sai do Cluster e devolve os Top Sets do último treino (ou limpos, sem histórico). */
+/** Chip Cluster Set desmarcado: todas as séries voltam ao direto. */
 export function desativarCluster(state: ExerciseState, ex: ExercicioSessao, ultimo: RegistroExercicio | null): PatchExercicio {
-  return {
-    ...CLUSTER_VAZIO,
-    ...RPE_VAZIO,
-    topSetConfirmed: false,
-    backoffConfirmed: false,
-    ...camposDoLogbook({ ...TOP_SET_1_VAZIO, ...TOP_SET_2_VAZIO }, state, ex, ultimo),
-  };
+  return desligar(state, ex, SERIES.filter((s) => state.cluster[s]), ultimo);
 }
 
-/** Deload vale só o Top Set 1, que mantém o que já tinha (vindo do Cluster, volta o do último treino). */
-export function ativarDeload(state: ExerciseState, ex: ExercicioSessao, ultimo: RegistroExercicio | null): PatchExercicio {
+/**
+ * Confirmação de uma série em cluster com destino (R18): a próxima série abre em cluster
+ * (blocos já digitados ficam; sem nada, vazios) ou direta (sugestão do último treino direto).
+ */
+export function abrirProximaSerie(
+  state: ExerciseState,
+  ex: ExercicioSessao,
+  serie: SerieId,
+  modo: "cluster" | "direto",
+  ultimo: RegistroExercicio | null,
+): PatchExercicio {
+  const proxima = proximaSerie(state, serie);
+  if (!proxima) return {};
+  if (modo === "cluster") return ligar(state, ex, [proxima]);
+  return desligar(state, ex, [proxima], ultimo);
+}
+
+/** Deload vale só o Top Set 1, direto: o cluster sai de todas as séries (exclusivos). */
+export function ativarDeload(state: ExerciseState): PatchExercicio {
   return {
-    ...CLUSTER_VAZIO,
     ...TOP_SET_2_VAZIO,
     ...RPE_VAZIO,
-    ...(state.tecnica && camposDoLogbook(TOP_SET_1_VAZIO, state, ex, ultimo)),
+    cluster: porSerie(() => false),
     isDeload: true,
+    topSetConfirmed: state.cluster.top1 ? false : state.topSetConfirmed,
     backoffConfirmed: false,
     prConfirmado: false,
   };
@@ -357,22 +463,24 @@ export function serieClusterTemBloco(blocos: BlocoCluster[]): boolean {
   return blocos.some(blocoValido);
 }
 
-/** Cluster Set tem 2 séries (1 quando o exercício tem 1 válida); cada uma precisa de um bloco válido. */
-export function clusterCompleto(state: ExerciseState): boolean {
-  if (!state.tecnica) return false;
-  return serieClusterTemBloco(state.clusterSeries) && (state.seriesValidas === 1 || serieClusterTemBloco(state.clusterSeries2));
+/** A série tem valores para valer como feita, no modo ativo (cluster: ao menos 1 bloco válido). */
+export function serieCompleta(state: ExerciseState, serie: SerieId): boolean {
+  if (state.cluster[serie]) return serieClusterTemBloco(state.blocos[serie]);
+  const { kg, reps } = CAMPOS[serie];
+  return serieValida(state[kg], state[reps]);
 }
 
 export function topSetFeito(state: ExerciseState): boolean {
-  return state.topSetConfirmed && serieValida(state.topSetKg, state.topSetReps);
+  return state.topSetConfirmed && serieCompleta(state, "top1");
 }
 
 export function topSet2Feito(state: ExerciseState): boolean {
-  return state.backoffConfirmed && serieValida(state.backoffKg, state.backoffReps);
+  return state.backoffConfirmed && serieCompleta(state, "top2");
 }
 
-/** O atleta apagou ou zerou peso e reps do Top Set 2: "não fiz" (RG24). */
+/** "Não fiz" o Top Set 2 (RG24): peso e reps apagados ou zerados, ou cluster sem bloco válido. */
 export function topSet2NaoFeito(state: ExerciseState): boolean {
+  if (state.cluster.top2) return !serieClusterTemBloco(state.blocos.top2);
   return state.backoffKgWasUserEdited && !(parseFloat(state.backoffKg) > 0) && !(parseFloat(state.backoffReps) > 0);
 }
 
@@ -384,7 +492,6 @@ export function temTopSet2(state: ExerciseState): boolean {
 export function exercicioConcluido(state: ExerciseState | undefined): boolean {
   if (!state) return false;
   if (state.skipped) return true;
-  if (state.tecnica) return state.tecnicaConfirmed;
   return topSetFeito(state) && (!temTopSet2(state) || topSet2Feito(state) || topSet2NaoFeito(state));
 }
 
@@ -397,9 +504,9 @@ export function temProgresso(s: ExerciseState): boolean {
     [s.serie4Kg, s.serie4KgIsSuggestion], [s.serie4Reps, s.serie4RepsSuggestion],
   ];
   return (
-    s.topSetConfirmed || s.backoffConfirmed || s.tecnicaConfirmed || s.skipped || s.isDeload || s.obs !== "" ||
+    s.topSetConfirmed || s.backoffConfirmed || s.skipped || s.isDeload || s.obs !== "" ||
     digitados.some(([valor, sugerido]) => valor !== "" && !sugerido) ||
     (Object.keys(RPE_VAZIO) as CampoRpe[]).some((c) => s[c] !== null) ||
-    [...s.clusterSeries, ...s.clusterSeries2].some((b) => !blocoVazio(b))
+    SERIES.some((serie) => s.cluster[serie] || s.blocos[serie].some((b) => !blocoVazio(b)))
   );
 }

@@ -146,18 +146,18 @@ describe("TreinoSessao — RPE/RIR por série", () => {
     expect(chip("Top Set 1", "RPE 9")).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("Cluster tem um RPE por série cluster", () => {
+  it("série em cluster tem um RPE, o da própria série", () => {
     abrir();
     fireEvent.click(screen.getByRole("button", { name: "Cluster Set" }));
-    fireEvent.change(screen.getByLabelText(/Série 1 bloco 1 kg/), { target: { value: "100" } });
-    fireEvent.change(screen.getByLabelText(/Série 1 bloco 1 reps/), { target: { value: "4" } });
-    marcar("Cluster Série 1", "RPE 9");
-    fireEvent.click(screen.getByText(/Finalizar Série 1/));
-    expect(grupo("Cluster Série 2")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText(/Série 2 bloco 1 kg/), { target: { value: "100" } });
-    fireEvent.change(screen.getByLabelText(/Série 2 bloco 1 reps/), { target: { value: "3" } });
-    marcar("Cluster Série 2", "RPE 10");
-    fireEvent.click(screen.getByText("Confirmar Cluster"));
+    fireEvent.change(screen.getByLabelText(/Top Set 1 bloco 1 kg/), { target: { value: "100" } });
+    fireEvent.change(screen.getByLabelText(/Top Set 1 bloco 1 reps/), { target: { value: "4" } });
+    marcar("Top Set 1", "RPE 9");
+    fireEvent.click(screen.getByText("Confirmar e fazer outro cluster (Top Set 2)"));
+    expect(grupo("Top Set 2")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Top Set 2 bloco 1 kg/), { target: { value: "100" } });
+    fireEvent.change(screen.getByLabelText(/Top Set 2 bloco 1 reps/), { target: { value: "3" } });
+    marcar("Top Set 2", "RPE 10");
+    fireEvent.click(screen.getByText("Confirmar Top Set 2"));
     salvar();
     expect(carregarRegistros()[0]?.series.map((s) => s.rpe)).toEqual([9, 10]);
   });
@@ -393,16 +393,16 @@ describe("TreinoSessao — RPE/RIR por série", () => {
       noExercicio("Rosca scott");
     });
 
-    it("Cluster confirmado sem esforço: marca na própria tela, sem reabrir a técnica", () => {
+    it("série em cluster confirmada sem esforço: marca na própria tela, sem reabrir a série", () => {
       planoDeDois({ seriesValidas: 1 });
       abrir();
       fireEvent.click(screen.getByRole("button", { name: "Cluster Set" }));
-      fireEvent.change(screen.getByLabelText(/Série 1 bloco 1 kg/), { target: { value: "100" } });
-      fireEvent.change(screen.getByLabelText(/Série 1 bloco 1 reps/), { target: { value: "4" } });
-      fireEvent.click(screen.getByText("Confirmar Cluster"));
+      fireEvent.change(screen.getByLabelText(/Top Set 1 bloco 1 kg/), { target: { value: "100" } });
+      fireEvent.change(screen.getByLabelText(/Top Set 1 bloco 1 reps/), { target: { value: "4" } });
+      fireEvent.click(screen.getByText("Confirmar Top Set 1"));
       proximo();
       expect(avisos()).toHaveLength(1);
-      marcar("Cluster Série 1", "RPE 9");
+      marcar("Top Set 1", "RPE 9");
       proximo();
       noExercicio("Rosca scott");
     });

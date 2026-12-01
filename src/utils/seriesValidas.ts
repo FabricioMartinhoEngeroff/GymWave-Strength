@@ -34,13 +34,15 @@ export function sugestaoDoUltimoTreino(
   seriesValidas: SeriesValidas,
   backoffPct: number,
 ): SugestaoUltimoTreino {
+  // Série que foi em cluster não tem valor direto: o peso vem do Bloco 1 e as reps ficam vazias (R10).
+  const reps = (n: number | undefined, blocos: unknown[] | undefined) => (blocos?.length ? "" : texto(n));
   const topSetKg = texto(ultimo.topSetKg);
-  const topSetReps = texto(ultimo.topSetReps);
+  const topSetReps = reps(ultimo.topSetReps, ultimo.topSetBlocos);
   const sugestao: SugestaoUltimoTreino = {
     topSetKg,
     topSetReps,
     backoffKg: texto(ultimo.backoffKg) || topSetKg,
-    backoffReps: texto(ultimo.backoffReps),
+    backoffReps: reps(ultimo.backoffReps, ultimo.backoffBlocos),
     extraKg: "",
     extraReps: "",
     serie4Kg: "",
@@ -54,7 +56,7 @@ export function sugestaoDoUltimoTreino(
     const backoffSalvo = eraQuatro ? "" : texto(ultimo.extraKg);
     const backoffCalculado = positivo(ultimo.topSetKg) ? String(Math.round(ultimo.topSetKg * backoffPct)) : "";
     sugestao.extraKg = backoffSalvo || backoffCalculado;
-    sugestao.extraReps = eraQuatro ? "" : texto(ultimo.extraReps);
+    sugestao.extraReps = eraQuatro ? "" : reps(ultimo.extraReps, ultimo.extraBlocos);
     sugestao.extraKgDoLogbook = backoffSalvo !== "";
   }
 
@@ -75,20 +77,38 @@ export function serieFeita(kg: number | undefined, reps: number | undefined): bo
   return positivo(kg) && positivo(reps);
 }
 
-/** Volume (kg × reps) e séries válidas de um registro fora do Cluster Set. */
+type Blocos = { kg: number; reps: number }[] | undefined;
+
+/** Volume dos blocos válidos de uma série cluster (0 sem nenhum). */
+const volumeDosBlocos = (blocos: Blocos) =>
+  (blocos ?? []).reduce((soma, b) => soma + (positivo(b.kg) && positivo(b.reps) ? b.kg * b.reps : 0), 0);
+
+/**
+ * Volume (kg × reps) e séries válidas de um registro. Série em cluster conta 1 válida e
+ * soma todos os blocos (R2, R3); o Cluster antigo (Série 1 e Série 2) conta o mesmo.
+ */
 export function volumeESeriesDoRegistro(reg: RegistroExercicio): { volume: number; series: number } {
-  const slots: [number | undefined, number | undefined][] = [
-    [reg.topSetKg, reg.topSetReps],
-    [reg.backoffKg, reg.backoffReps],
+  const slots: [number | undefined, number | undefined, Blocos][] = [
+    [reg.topSetKg, reg.topSetReps, reg.topSetBlocos],
+    [reg.backoffKg, reg.backoffReps, reg.backoffBlocos],
   ];
-  if (reg.seriesValidas === 3 || reg.seriesValidas === 4) slots.push([reg.extraKg, reg.extraReps]);
-  if (reg.seriesValidas === 4) slots.push([reg.serie4Kg, reg.serie4Reps]);
+  if (reg.seriesValidas === 3 || reg.seriesValidas === 4) slots.push([reg.extraKg, reg.extraReps, reg.extraBlocos]);
+  if (reg.seriesValidas === 4) slots.push([reg.serie4Kg, reg.serie4Reps, reg.serie4Blocos]);
+  const antigas: Blocos[] = [reg.clusterSeries, reg.clusterSeries2];
 
   let volume = 0;
   let series = 0;
-  for (const [kg, reps] of slots) {
-    if (positivo(kg) && positivo(reps)) {
-      volume += kg * reps;
+  for (const [kg, reps, blocos] of slots) {
+    const v = blocos?.length ? volumeDosBlocos(blocos) : positivo(kg) && positivo(reps) ? kg * reps : 0;
+    if (v > 0) {
+      volume += v;
+      series++;
+    }
+  }
+  for (const blocos of antigas) {
+    const v = volumeDosBlocos(blocos);
+    if (v > 0) {
+      volume += v;
       series++;
     }
   }

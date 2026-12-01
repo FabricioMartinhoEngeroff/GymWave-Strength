@@ -7,25 +7,16 @@ import type { SessaoTreino } from "./hooks/useSessaoTreino";
 
 const esforco = (rpe: number | null, escala: EscalaEsforco) => (rpe === null ? "" : ` @ ${rotuloEsforco(rpe, escala)}`);
 
+/** Uma série por item; a série em cluster mostra a leitura (formato, reps e peso, RG16). */
 function resumoSeries(s: ExerciseState, escala: EscalaEsforco): string {
   const rotulos = { top1: "Top 1", top2: "Top 2", extra: s.seriesValidas === 4 ? "Série 3" : "Back-off", serie4: "Série 4" };
   return seriesFeitas(s)
-    .map(({ tipo, kg, reps, rpe }) => `${rotulos[tipo]}: ${kg}kg × ${reps}reps${esforco(rpe, escala)}`)
-    .join(" · ");
-}
-
-function resumoCluster(s: ExerciseState, escala: EscalaEsforco): string {
-  return [
-    { blocos: s.clusterSeries, rpe: s.clusterRpe },
-    { blocos: s.clusterSeries2, rpe: s.clusterRpe2 },
-  ]
-    .map(({ blocos, rpe }) => {
-      const r = resumoDosBlocos(blocos);
-      return { txt: r ? `${textoRepsCluster(r)} · ${textoPesoCluster(r)}` : "", rpe };
+    .map(({ tipo, kg, reps, rpe, blocos }) => {
+      const r = blocos && resumoDosBlocos(blocos);
+      const valor = r ? `cluster ${textoRepsCluster(r)} · ${textoPesoCluster(r)}` : `${kg}kg × ${reps}reps`;
+      return `${rotulos[tipo]}: ${valor}${esforco(rpe, escala)}`;
     })
-    .filter(({ txt }) => txt !== "")
-    .map(({ txt, rpe }, si) => `Cluster S${si + 1} — ${txt}${esforco(rpe, escala)}`)
-    .join("  |  ");
+    .join(" · ");
 }
 
 const CINZA = { margin: "2px 0 0", fontSize: 11, color: "#9ca3af" };
@@ -33,17 +24,12 @@ const DETALHE = { ...CINZA, color: "#6b7280" };
 
 function LinhaResumo({ state, escala }: { state: ExerciseState | undefined; escala: EscalaEsforco }) {
   if (state?.skipped) return <p style={CINZA}>Pulado</p>;
-  if (!state || (!topSetFeito(state) && !state.tecnicaConfirmed)) return <p style={CINZA}>Não preenchido</p>;
+  if (!state || !topSetFeito(state)) return <p style={CINZA}>Não preenchido</p>;
   return (
-    <>
-      {!state.tecnica && (
-        <p style={DETALHE}>
-          {resumoSeries(state, escala)}
-          {state.isDeload && <span style={{ color: DETALHE.color }}> · Deload</span>}
-        </p>
-      )}
-      {state.tecnicaConfirmed && state.tecnica && <p style={DETALHE}>{resumoCluster(state, escala)}</p>}
-    </>
+    <p style={DETALHE}>
+      {resumoSeries(state, escala)}
+      {state.isDeload && <span style={{ color: DETALHE.color }}> · Deload</span>}
+    </p>
   );
 }
 

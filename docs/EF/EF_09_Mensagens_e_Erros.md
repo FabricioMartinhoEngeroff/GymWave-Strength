@@ -138,4 +138,14 @@ Cartão central sobre fundo escurecido: ícone, título, texto, lista de itens (
 
 | Identificador | Título (nome acessível) | Texto | Onde |
 |---|---|---|---|
-| `[ajuda_cluster]` | O que é Cluster Set? | **O que é:** uma série quebrada em blocos curtos, com pausas curtas entre eles, na mesma carga (ex.: 3 blocos de 3 reps). · **Como anotar:** peso e reps de cada bloco; blocos vazios são ignorados e dá para usar 2, 3 ou mais blocos. · **Como conta:** 3+3+3 = 9 reps, 1 série válida; o volume é a soma de todos os blocos. · Cada série do exercício pode ser cluster ou direta, em qualquer combinação, inclusive mais de um cluster. · **Nos gráficos:** a sessão com o Top Set 1 em cluster aparece com losango azul e fica fora da média e da tendência de progressão. | EF_02 RG16.3 R15 (próxima tarefa, ainda não implementado) |
+| `[ajuda_cluster]` | O que é Cluster Set? | **O que é:** uma série quebrada em blocos curtos, com pausas curtas entre eles, na mesma carga (ex.: 3 blocos de 3 reps). · **Como anotar:** peso e reps de cada bloco; blocos vazios são ignorados e dá para usar 2, 3 ou mais blocos. · **Como conta:** 3+3+3 = 9 reps, 1 série válida; o volume é a soma de todos os blocos. · Cada série do exercício pode ser cluster ou direta, em qualquer combinação, inclusive mais de um cluster. · **Nos gráficos:** a sessão com o Top Set 1 em cluster aparece com losango azul e fica fora da média e da tendência de progressão. | **?** do seletor de modo de cada série — EF_02 seção 6, R15 e R21 |
+| `[ajuda_tecnicas]` | O que são as técnicas? | **Deload:** sessão mais leve, com carga ou volume reduzidos para recuperar. Com o Deload marcado, só o Top Set 1 é registrado e conta 1 série válida. O treino não gera aviso de subir carga nem recorde e reinicia a contagem dos avisos de fadiga e regressão; o treino seguinte parte do último treino normal. Nos gráficos aparece com marcador próprio, fora da média e da tendência. · **Cluster Set:** o mesmo texto do `[ajuda_cluster]` (mesma fonte no código). | **?** ao lado do rótulo **Técnicas** — EF_02 seção 6, R19 a R21 |
+
+### 5.5 Botões da confirmação de série em cluster
+
+O nome da série entre parênteses é o da **próxima série do plano** (Top Set 2, Back-off, Série 3, Série 4). Na última série do plano, só o botão normal de confirmar (EF_02 seção 6, R18).
+
+| Identificador | Texto | O que faz |
+|---|---|---|
+| `[confirmar_outro_cluster]` | Confirmar e fazer outro cluster (Top Set 2) | Grava a série atual e abre a próxima em cluster, com blocos vazios |
+| `[confirmar_ir_direto]` | Confirmar e ir para Top Set 2 (direto) | Grava a série atual e abre a próxima direta, com a sugestão do último treino direto |

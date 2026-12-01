@@ -79,6 +79,13 @@ export interface RegistroExercicio {
   clusterSeries?: { kg: number; reps: number }[];
   clusterSeries2?: { kg: number; reps: number }[];
 
+  // Cluster por série (EF_02 seção 6, R7): a série em cluster guarda os blocos válidos;
+  // o kg/reps do slot ficam com o peso do Bloco 1 e a soma das reps. Campos opcionais.
+  topSetBlocos?: { kg: number; reps: number }[];
+  backoffBlocos?: { kg: number; reps: number }[]; // Top Set 2
+  extraBlocos?: { kg: number; reps: number }[]; // Back-off ou Série 3
+  serie4Blocos?: { kg: number; reps: number }[];
+
   // Series count (read from import spreadsheet, persisted per registro)
   seriesValidas: SeriesValidas;
 

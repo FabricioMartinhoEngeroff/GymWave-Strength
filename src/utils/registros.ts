@@ -18,7 +18,17 @@ export interface Serie {
   tipo: TipoSerie;
   kg: number;
   reps: number;
-  rpe?: number; // 6 a 10; no cluster fica no último bloco da série
+  rpe?: number; // 6 a 10; no cluster antigo (cluster1/cluster2) fica no último bloco da série
+  /**
+   * Série em cluster (EF_02 seção 6, R7): blocos válidos, na ordem. `kg` é o peso do
+   * Bloco 1 e `reps` a soma, para quem não conhece o campo ver uma série direta.
+   */
+  blocos?: Bloco[];
+}
+
+export interface Bloco {
+  kg: number;
+  reps: number;
 }
 
 export interface Registro {
@@ -104,9 +114,11 @@ function deduzirValidas(series: Serie[]): SeriesValidas {
   return 2;
 }
 
+/** Teto só com o Top Set 1 direto. Registro antigo com técnica e sem blocos por série segue sem teto. */
 function deduzirTeto(series: Serie[], faixa: [number, number] | undefined, tecnica: unknown): boolean {
   const top1 = series.find((s) => s.tipo === "top1");
-  return !tecnica && !!faixa && !!top1 && top1.reps >= faixa[1];
+  const clusterPorSerie = series.some((s) => s.blocos);
+  return (!tecnica || clusterPorSerie) && !!faixa && !!top1 && !top1.blocos && top1.reps >= faixa[1];
 }
 
 function faixaDe(min: unknown, max: unknown): [number, number] | undefined {
@@ -116,18 +128,19 @@ function faixaDe(min: unknown, max: unknown): [number, number] | undefined {
 export function paraRegistro(r: RegistroExercicio): Registro {
   const validas = normalizarValidas(r.seriesValidas);
   const series: Serie[] = [];
-  const add = (tipo: TipoSerie, kg: unknown, reps: unknown, rpe?: unknown) => {
+  const add = (tipo: TipoSerie, kg: unknown, reps: unknown, rpe?: unknown, blocos?: Bloco[]) => {
     const k = Number(kg) || 0;
     const rp = Math.round(Number(reps) || 0);
     const esforco = normalizarRpe(rpe);
-    if (k > 0 || rp > 0) series.push({ tipo, kg: k, reps: rp, ...(esforco !== undefined && { rpe: esforco }) });
+    const comBlocos = blocos && blocos.length > 0 ? blocos.map((b) => ({ kg: b.kg, reps: b.reps })) : undefined;
+    if (k > 0 || rp > 0) series.push({ tipo, kg: k, reps: rp, ...(esforco !== undefined && { rpe: esforco }), ...(comBlocos && { blocos: comBlocos }) });
   };
   const addCluster = (tipo: TipoSerie, blocos: RegistroExercicio["clusterSeries"], rpe?: number) =>
     blocos?.forEach((b, i) => add(tipo, b.kg, b.reps, i === blocos.length - 1 ? rpe : undefined));
-  add("top1", r.topSetKg, r.topSetReps, r.topSetRpe);
-  add("top2", r.backoffKg, r.backoffReps, r.backoffRpe);
-  add(validas === 4 ? "serie3" : "backoff", r.extraKg, r.extraReps, r.extraRpe);
-  add("serie4", r.serie4Kg, r.serie4Reps, r.serie4Rpe);
+  add("top1", r.topSetKg, r.topSetReps, r.topSetRpe, r.topSetBlocos);
+  add("top2", r.backoffKg, r.backoffReps, r.backoffRpe, r.backoffBlocos);
+  add(validas === 4 ? "serie3" : "backoff", r.extraKg, r.extraReps, r.extraRpe, r.extraBlocos);
+  add("serie4", r.serie4Kg, r.serie4Reps, r.serie4Rpe, r.serie4Blocos);
   addCluster("cluster1", r.clusterSeries, r.clusterRpe);
   addCluster("cluster2", r.clusterSeries2, r.clusterRpe2);
 
@@ -172,6 +185,7 @@ export function deRegistro(reg: Registro, anterior?: Registro): RegistroExercici
     return lista.length > 0 ? lista : undefined;
   };
   const rpeDoCluster = (tipo: TipoSerie) => doTipo(tipo).find((s) => s.rpe !== undefined)?.rpe;
+  const blocosDa = (s: Serie | undefined) => s?.blocos?.map(({ kg, reps }) => ({ kg, reps }));
   const topAnterior = anterior?.series.find((s) => s.tipo === "top1");
   const topKg = top1?.kg ?? 0;
 
@@ -198,6 +212,10 @@ export function deRegistro(reg: Registro, anterior?: Registro): RegistroExercici
     backoffRpe: top2?.rpe,
     extraRpe: extra?.rpe,
     serie4Rpe: serie4?.rpe,
+    ...(top1?.blocos && { topSetBlocos: blocosDa(top1) }),
+    ...(top2?.blocos && { backoffBlocos: blocosDa(top2) }),
+    ...(extra?.blocos && { extraBlocos: blocosDa(extra) }),
+    ...(serie4?.blocos && { serie4Blocos: blocosDa(serie4) }),
     clusterRpe: rpeDoCluster("cluster1"),
     clusterRpe2: rpeDoCluster("cluster2"),
     tecnica: reg.tecnica,
@@ -260,10 +278,17 @@ export function logbookParaRegistros(logbook: Logbook): Registro[] {
 
 const TIPOS = new Set<string>(["top1", "top2", "backoff", "serie3", "serie4", "cluster1", "cluster2"]);
 
+function ehBloco(v: unknown): v is Bloco {
+  if (typeof v !== "object" || v === null) return false;
+  const b = v as Record<string, unknown>;
+  return typeof b.kg === "number" && typeof b.reps === "number";
+}
+
 function ehSerie(v: unknown): v is Serie {
   if (typeof v !== "object" || v === null) return false;
   const s = v as Record<string, unknown>;
-  return TIPOS.has(s.tipo as string) && typeof s.kg === "number" && typeof s.reps === "number";
+  const blocosOk = s.blocos === undefined || (Array.isArray(s.blocos) && s.blocos.every(ehBloco));
+  return TIPOS.has(s.tipo as string) && typeof s.kg === "number" && typeof s.reps === "number" && blocosOk;
 }
 
 export function ehRegistro(v: unknown): v is Registro {
@@ -295,7 +320,7 @@ export function sanitizarRegistros(v: unknown): Registro[] {
   return v.filter(ehRegistro).map((r) => comIdUnico({ ...r, series: r.series.map(semRpeInvalido) }, ids));
 }
 
-// ─── Exportação CSV (uma linha por série) ─────────────────────────────────────
+// ─── Exportação CSV (uma linha por série; série em cluster, uma por bloco) ─────
 
 // Texto começando com = + - @ vira fórmula no Excel; o apóstrofo neutraliza.
 const semFormula = (s: string) => (/^[=+\-@\t\r]/.test(s) ? `'${s}` : s);
@@ -306,12 +331,17 @@ const campo = (s: string) => {
 };
 
 export function exportarCSV(registros: Registro[]): string {
-  const linhas = ["data,sessao,exercicio,serie,tipo,kg,reps,obs,rpe"];
+  // A coluna "bloco" fica no fim: as colunas antigas não mudam de posição (EF_02 seção 6, decisão 1).
+  const linhas = ["data,sessao,exercicio,serie,tipo,kg,reps,obs,rpe,bloco"];
   for (const r of registros) {
     const nome = nomeExercicio(r.exercicio, r.nome);
     const obs = entreAspas(semFormula(r.obs ?? ""));
+    const linha = (i: number, tipo: TipoSerie, kg: number, reps: number, rpe: number | undefined, bloco: number | "") =>
+      linhas.push([r.data, campo(r.sessao), campo(nome), i + 1, tipo, kg, reps, obs, rpe ?? "", bloco].join(","));
     r.series.forEach((s, i) => {
-      linhas.push([r.data, campo(r.sessao), campo(nome), i + 1, s.tipo, s.kg, s.reps, obs, s.rpe ?? ""].join(","));
+      if (!s.blocos?.length) return linha(i, s.tipo, s.kg, s.reps, s.rpe, "");
+      // O esforço é um só por série: vai no último bloco, como no cluster antigo.
+      s.blocos.forEach((b, j, todos) => linha(i, s.tipo, b.kg, b.reps, j === todos.length - 1 ? s.rpe : undefined, j + 1));
     });
   }
   return linhas.join("\n");

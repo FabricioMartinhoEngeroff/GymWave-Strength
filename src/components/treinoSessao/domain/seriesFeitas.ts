@@ -1,44 +1,53 @@
 import { serieFeita } from "../../../utils/seriesValidas";
-import { serieClusterTemBloco, temTopSet2, topSetFeito, topSet2Feito, type CampoRpe, type ExerciseState } from "./estadoExercicio";
+import { blocoValido, CAMPOS, seriesDoPlano, topSetFeito, topSet2Feito, type CampoRpe, type ExerciseState, type SerieId } from "./estadoExercicio";
 
 export interface SerieDoTreino {
-  tipo: "top1" | "top2" | "extra" | "serie4";
+  tipo: SerieId;
+  /** Na série em cluster: peso do Bloco 1. */
   kg: number;
+  /** Na série em cluster: soma das reps dos blocos. */
   reps: number;
   rpe: number | null;
+  /** Blocos válidos, só na série em cluster (EF_02 seção 6, R7). */
+  blocos?: { kg: number; reps: number }[];
+}
+
+const num = (v: string) => parseFloat(v) || 0;
+const int = (v: string) => parseInt(v) || 0;
+
+function serie(s: ExerciseState, tipo: SerieId): SerieDoTreino[] {
+  const { kg, reps, rpe } = CAMPOS[tipo];
+  if (s.cluster[tipo]) {
+    const blocos = s.blocos[tipo].filter(blocoValido).map((b) => ({ kg: num(b.kg), reps: int(b.reps) }));
+    if (blocos.length === 0) return [];
+    return [{ tipo, kg: blocos[0]!.kg, reps: blocos.reduce((soma, b) => soma + b.reps, 0), rpe: s[rpe], blocos }];
+  }
+  const feita = { tipo, kg: num(s[kg]), reps: int(s[reps]), rpe: s[rpe] };
+  return serieFeita(feita.kg, feita.reps) ? [feita] : [];
 }
 
 /**
- * Séries que o atleta fez de verdade (RG24), na ordem. Sugestão não confirmada, bloco
- * que nem abriu e série sem peso ou reps ficam de fora. Deload vale só o Top Set 1 (RG15).
+ * Séries que o atleta fez de verdade (RG24), na ordem, cada uma no modo ativo (cluster ou
+ * direta). Sugestão não confirmada, bloco que nem abriu e série sem peso ou reps ficam de
+ * fora. Deload vale só o Top Set 1 (RG15).
  */
 export function seriesFeitas(s: ExerciseState): SerieDoTreino[] {
-  if (s.skipped || s.tecnica || !topSetFeito(s)) return [];
-  const serie = (tipo: SerieDoTreino["tipo"], kg: string, reps: string, rpe: number | null): SerieDoTreino[] => {
-    const feita = { tipo, kg: parseFloat(kg) || 0, reps: parseInt(reps) || 0, rpe };
-    return serieFeita(feita.kg, feita.reps) ? [feita] : [];
+  if (s.skipped || !topSetFeito(s)) return [];
+  // Back-off e Séries 3 e 4 não têm confirmação: contam depois do Top Set 2, ou quando o
+  // atleta mexeu nelas (pulou o Top Set 2, RG24). Só sugestão, com o Top Set 2 em aberto, não.
+  const depoisDoTopSet2 = s.backoffConfirmed;
+  const mexeu = (tipo: SerieId) => {
+    const { kg, reps, kgSug, repsSug } = CAMPOS[tipo];
+    return s.cluster[tipo] || (s[kg] !== "" && !s[kgSug]) || (s[reps] !== "" && !s[repsSug]);
   };
-  const blocosAbertos = temTopSet2(s) && s.backoffConfirmed;
-
-  return [
-    ...serie("top1", s.topSetKg, s.topSetReps, s.topSetRpe),
-    ...(temTopSet2(s) && topSet2Feito(s) ? serie("top2", s.backoffKg, s.backoffReps, s.backoffRpe) : []),
-    ...(blocosAbertos && s.seriesValidas >= 3 ? serie("extra", s.extraKg, s.extraReps, s.extraRpe) : []),
-    ...(blocosAbertos && s.seriesValidas === 4 ? serie("serie4", s.serie4Kg, s.serie4Reps, s.serie4Rpe) : []),
-  ];
+  return seriesDoPlano(s).flatMap((tipo) => {
+    if (tipo === "top2" && !topSet2Feito(s)) return [];
+    if ((tipo === "extra" || tipo === "serie4") && !depoisDoTopSet2 && !mexeu(tipo)) return [];
+    return serie(s, tipo);
+  });
 }
-
-const CAMPO_RPE = { top1: "topSetRpe", top2: "backoffRpe", extra: "extraRpe", serie4: "serie4Rpe" } as const;
 
 /** Séries feitas que ainda não têm esforço, pelo campo (RG27). */
 export function camposSemEsforco(s: ExerciseState): CampoRpe[] {
-  if (s.tecnica) {
-    if (s.skipped || !s.tecnicaConfirmed) return [];
-    const feitas: CampoRpe[] = [
-      ...(serieClusterTemBloco(s.clusterSeries) ? (["clusterRpe"] as const) : []),
-      ...(serieClusterTemBloco(s.clusterSeries2) ? (["clusterRpe2"] as const) : []),
-    ];
-    return feitas.filter((campo) => s[campo] === null);
-  }
-  return seriesFeitas(s).filter((f) => f.rpe === null).map((f) => CAMPO_RPE[f.tipo]);
+  return seriesFeitas(s).filter((f) => f.rpe === null).map((f) => CAMPOS[f.tipo].rpe);
 }

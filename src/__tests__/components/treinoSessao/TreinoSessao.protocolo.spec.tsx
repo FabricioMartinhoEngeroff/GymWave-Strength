@@ -107,37 +107,35 @@ describe("TreinoSessao — protocolo com sessões próprias", () => {
     expect(reg!.id).toMatch(/_S1SEG_puxador_frente_pegada_neutra$/);
   });
 
-  it("cluster com 1 série válida mostra os 6 blocos do plano e confirma sem Série 2", () => {
+  it("cluster com 1 série válida mostra os 6 blocos do plano e confirma o Top Set 1, sem próxima série", () => {
     protocolo();
     render(<TreinoSessao />);
     fireEvent.click(screen.getByRole("button", { name: "S1 Sex · Upper Cluster" }));
     fireEvent.click(screen.getByText("Cluster Set"));
 
-    expect(screen.getAllByLabelText(/Série 1 bloco \d+ kg Remada articulada/)).toHaveLength(6);
-    expect(screen.queryByRole("button", { name: /Série 2/ })).not.toBeInTheDocument();
+    expect(screen.getAllByLabelText(/Top Set 1 bloco \d+ kg Remada articulada/)).toHaveLength(6);
+    expect(screen.queryByText(/Confirmar e fazer outro cluster/)).not.toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Série 1 bloco 1 kg Remada articulada"), { target: { value: "50" } });
-    fireEvent.change(screen.getByLabelText("Série 1 bloco 1 reps Remada articulada"), { target: { value: "4" } });
-    fireEvent.change(screen.getByLabelText("Série 1 bloco 2 kg Remada articulada"), { target: { value: "50" } });
-    fireEvent.change(screen.getByLabelText("Série 1 bloco 2 reps Remada articulada"), { target: { value: "4" } });
-    fireEvent.click(screen.getByText("Confirmar Cluster"));
+    fireEvent.change(screen.getByLabelText("Top Set 1 bloco 1 kg Remada articulada"), { target: { value: "50" } });
+    fireEvent.change(screen.getByLabelText("Top Set 1 bloco 1 reps Remada articulada"), { target: { value: "4" } });
+    fireEvent.change(screen.getByLabelText("Top Set 1 bloco 2 kg Remada articulada"), { target: { value: "50" } });
+    fireEvent.change(screen.getByLabelText("Top Set 1 bloco 2 reps Remada articulada"), { target: { value: "4" } });
+    fireEvent.click(screen.getByText("Confirmar Top Set 1"));
     salvar();
 
     const [reg] = carregarRegistros();
     expect(reg).toMatchObject({
       sessao: "S1SEX",
-      series: [
-        { tipo: "cluster1", kg: 50, reps: 4 },
-        { tipo: "cluster1", kg: 50, reps: 4 },
-      ],
+      tecnica: "RP",
+      series: [{ tipo: "top1", kg: 50, reps: 8, blocos: [{ kg: 50, reps: 4 }, { kg: 50, reps: 4 }] }],
     });
   });
 
-  it("cluster com 2 válidas (seu treino) continua com Série 1 e Série 2 de 3 blocos", () => {
+  it("cluster com 2 válidas (seu treino): o chip liga o Top Set 1 e o Top Set 2, com 3 blocos cada", () => {
     render(<TreinoSessao />);
     fireEvent.click(screen.getByRole("button", { name: "Upper A" }));
     fireEvent.click(screen.getByText("Cluster Set"));
-    expect(screen.getAllByLabelText(/Série 1 bloco \d+ kg/)).toHaveLength(3);
-    expect(screen.getByRole("button", { name: "Série 2" })).toBeInTheDocument();
+    expect(screen.getAllByLabelText(/Top Set 1 bloco \d+ kg/)).toHaveLength(3);
+    expect(screen.getByText("Confirmar e fazer outro cluster (Top Set 2)")).toBeInTheDocument();
   });
 });

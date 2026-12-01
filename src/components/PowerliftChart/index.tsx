@@ -29,7 +29,7 @@ import {
 
 import { NativeSelect } from "../ui/NativeSelect";
 import { carregarLogbookCompleto } from "../../utils/storage";
-import { linhasClusterTooltip } from "../../utils/cluster";
+import { linhasClusterDoRegistro } from "../../utils/cluster";
 import { rotuloEsforco } from "../../utils/esforco";
 import { getCutoffTs, TIME_INTERVAL_OPTIONS, type TimeInterval } from "../../utils/timeFilter";
 import { calcEpley, estimar1RM, extractReferenceBlock } from "../../utils/epleyCalc";
@@ -60,6 +60,8 @@ interface ChartPoint {
   isDeload: boolean;
   /** Linhas do tooltip quando a sessão foi em Cluster Set (vazio nas demais, RG10). */
   cluster: string[];
+  /** Cluster em outra série: só no tooltip, o ponto segue normal (EF_02 seção 6, R4). */
+  clusterOutras: string[];
 }
 
 function buildChartPoints(registros: RegistroExercicio[]): ChartPoint[] {
@@ -81,7 +83,8 @@ function buildChartPoints(registros: RegistroExercicio[]): ChartPoint[] {
         tecnica: r.tecnica ?? null,
         isPr: false,
         isDeload: r.isDeload ?? false,
-        cluster: r.tecnica === "RP" ? linhasClusterTooltip([r.clusterSeries, r.clusterSeries2]) : [],
+        cluster: linhasClusterDoRegistro(r).marca,
+        clusterOutras: linhasClusterDoRegistro(r).outras,
       };
     })
     .filter((p): p is ChartPoint => p !== null)
@@ -121,7 +124,7 @@ export function TooltipPowerlift({ active, payload }: TooltipContentProps<ValueT
           1RM pelo RPE: {p.rm1RpeAproximado && "≈ "}{p.rm1Rpe.toFixed(2)} kg
         </p>
       )}
-      {p.cluster.map((linha) => (
+      {[...p.cluster, ...(p.clusterOutras ?? [])].map((linha) => (
         <p key={linha} style={{ color: AZUL_CLUSTER_TEXTO, fontWeight: 600 }}>{linha}</p>
       ))}
       {p.isPr && <p style={{ color: GOLD, fontWeight: 700 }}>★ PR</p>}

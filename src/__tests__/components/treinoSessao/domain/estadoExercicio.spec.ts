@@ -44,6 +44,13 @@ const TOP1 = { topSetKg: "100", topSetReps: "7", topSetConfirmed: true };
 const TOP2 = { backoffKg: "100", backoffReps: "6", backoffConfirmed: true };
 
 const estado = (over: Partial<ExerciseState> = {}): ExerciseState => ({ ...emptyExerciseState(), ...over });
+const SEM_CLUSTER = { top1: false, top2: false, extra: false, serie4: false };
+/** Liga o cluster nas séries dadas, com os blocos (EF_02 seção 6). */
+const emCluster = (blocos: Partial<ExerciseState["blocos"]>): Partial<ExerciseState> => ({
+  cluster: { ...SEM_CLUSTER, ...Object.fromEntries(Object.keys(blocos).map((s) => [s, true])) },
+  blocos: { top1: [], top2: [], extra: [], serie4: [], ...blocos },
+});
+const UM_BLOCO = [{ kg: "100", reps: "3" }];
 
 describe("estadoExercicio — domain", () => {
   describe("espelharPesos (RG6/RG14)", () => {
@@ -63,41 +70,48 @@ describe("estadoExercicio — domain", () => {
       expect(espelharPesos(estado({ topSetKg: "100", backoffConfirmed: true }), EX)).toBeNull();
     });
 
-    it("não espelha em Deload, em Cluster ou sem peso válido", () => {
+    it("não espelha em Deload ou sem peso válido", () => {
       expect(espelharPesos(estado({ topSetKg: "100", isDeload: true }), EX)).toBeNull();
-      expect(espelharPesos(estado({ topSetKg: "100", tecnica: "RP" }), EX)).toBeNull();
       expect(espelharPesos(estado({ topSetKg: "0" }), EX)).toBeNull();
+    });
+
+    it("Top Set 1 em cluster: o Top Set 2 não copia; o Back-off parte de 90% do Bloco 1 (R11)", () => {
+      const s = estado({ seriesValidas: 3, topSetKg: "100", ...emCluster({ top1: [{ kg: "20", reps: "3" }] }) });
+      expect(espelharPesos(s, EX)).toEqual({ extraKg: "18", extraKgIsSuggestion: true });
     });
   });
 
   describe("troca de modo (RG15/RG16)", () => {
-    it("ativar Cluster limpa os Top Sets, sai do Deload e abre os blocos do plano", () => {
-      const s = { ...estado({ topSetKg: "100", isDeload: true, topSetConfirmed: true }), ...ativarCluster(estado(), { ...EX, clusterBlocos: 6 }) };
-      expect(s).toMatchObject({ tecnica: "RP", isDeload: false, topSetKg: "", topSetConfirmed: false });
-      expect(s.clusterSeries).toHaveLength(6);
-      expect(s.clusterSeries2).toHaveLength(6);
+    it("chip Cluster Set liga o cluster nas séries do plano, sai do Deload e abre os blocos do plano (R6)", () => {
+      const antes = estado({ seriesValidas: 3, topSetKg: "100", isDeload: true, topSetConfirmed: true });
+      const s = { ...antes, ...ativarCluster(antes, { ...EX, clusterBlocos: 6 }) };
+      expect(s).toMatchObject({ isDeload: false, topSetKg: "100", topSetConfirmed: false });
+      expect(s.cluster).toEqual({ top1: true, top2: true, extra: true, serie4: false });
+      expect(s.blocos.top1).toHaveLength(6);
+      expect(s.blocos.extra).toHaveLength(6);
     });
 
-    it("Cluster com 1 válida não abre a Série 2", () => {
-      expect(ativarCluster(estado({ seriesValidas: 1 }), EX).clusterSeries2).toEqual([]);
+    it("Cluster com 1 válida liga só o Top Set 1", () => {
+      expect(ativarCluster(estado({ seriesValidas: 1 }), EX).cluster).toEqual({ ...SEM_CLUSTER, top1: true });
     });
 
-    it("desativar Cluster devolve os Top Sets do logbook", () => {
-      expect(desativarCluster(estado({ tecnica: "RP" }), EX, ULTIMO)).toMatchObject({
-        tecnica: null, topSetKg: "100", topSetReps: "7", backoffKg: "97.5", backoffKgWasUserEdited: true,
-      });
+    it("desligar o cluster mantém o direto digitado; sem nada no direto, devolve o do logbook (R9, R10)", () => {
+      const s = estado({ seriesValidas: 3, ...emCluster({ top1: UM_BLOCO, top2: UM_BLOCO }), topSetKg: "90", topSetReps: "5" });
+      const p = desativarCluster(s, EX, ULTIMO);
+      expect(p.cluster).toEqual(SEM_CLUSTER);
+      expect(p).not.toHaveProperty("topSetKg");
+      expect(p).toMatchObject({ backoffKg: "97.5", backoffReps: "6", backoffKgIsSuggestion: true });
     });
 
-    it("Deload limpa o Top Set 2; desativar devolve o do logbook", () => {
-      expect(ativarDeload(estado(), EX, ULTIMO)).toMatchObject({ isDeload: true, tecnica: null, backoffKg: "", backoffReps: "" });
+    it("Deload limpa o Top Set 2 e o cluster; desativar devolve o do logbook", () => {
+      expect(ativarDeload(estado(emCluster({ top1: UM_BLOCO })))).toMatchObject({ isDeload: true, cluster: SEM_CLUSTER, backoffKg: "", backoffReps: "" });
       expect(desativarDeload(estado({ isDeload: true }), EX, ULTIMO)).toMatchObject({ isDeload: false, backoffKg: "97.5", backoffReps: "6" });
       expect(desativarDeload(estado({ isDeload: true }), EX, null)).toMatchObject({ isDeload: false, backoffKg: "" });
     });
   });
 
-  it("Deload não mexe no Top Set 1; vindo do Cluster devolve o do último treino (RG15)", () => {
-    expect(ativarDeload(estado({ topSetKg: "80" }), EX, ULTIMO)).not.toHaveProperty("topSetKg");
-    expect(ativarDeload(estado({ tecnica: "RP" }), EX, ULTIMO)).toMatchObject({ topSetKg: "100", topSetReps: "7" });
+  it("Deload não mexe no Top Set 1 direto (RG15)", () => {
+    expect(ativarDeload(estado({ topSetKg: "80" }))).not.toHaveProperty("topSetKg");
   });
 
   it("4 válidas: séries extras só são sugeridas se o atleta ainda não mexeu nelas (RG5.1)", () => {
@@ -116,8 +130,9 @@ describe("estadoExercicio — domain", () => {
     ["Top Set 2 só com peso", { ...TOP1, backoffKg: "100", backoffReps: "", backoffKgWasUserEdited: true }, false],
     ["1 válida com Top Set 1", { ...TOP1, seriesValidas: 1 }, true],
     ["deload com Top Set 1", { ...TOP1, isDeload: true }, true],
-    ["cluster sem confirmar", { ...TOP1, tecnica: "RP" }, false],
-    ["cluster confirmado", { tecnica: "RP", tecnicaConfirmed: true }, true],
+    ["Top Set 1 em cluster sem bloco válido", { ...TOP1, seriesValidas: 1, ...emCluster({ top1: [{ kg: "", reps: "" }] }) }, false],
+    ["Top Set 1 em cluster confirmado", { ...TOP1, seriesValidas: 1, ...emCluster({ top1: UM_BLOCO }) }, true],
+    ["Top Set 2 em cluster vazio = não feito", { ...TOP1, ...emCluster({ top2: [{ kg: "", reps: "" }] }) }, true],
   ] as const)("exercicioConcluido: %s → %s", (_nome, over, esperado) => {
     expect(exercicioConcluido(estado(over as Partial<ExerciseState>))).toBe(esperado);
   });
@@ -125,8 +140,8 @@ describe("estadoExercicio — domain", () => {
   it("o RPE nunca vem do último treino e zera ao trocar de modo", () => {
     expect(estadoInicial(EX, { ...ULTIMO, topSetRpe: 9, backoffRpe: 10 })).toMatchObject({ topSetRpe: null, backoffRpe: null });
     expect(ativarCluster(estado({ topSetRpe: 9 }), EX)).toMatchObject({ topSetRpe: null, backoffRpe: null });
-    expect(desativarCluster(estado({ clusterRpe: 9 }), EX, ULTIMO)).toMatchObject({ clusterRpe: null, clusterRpe2: null, topSetRpe: null });
-    expect(ativarDeload(estado(), EX, ULTIMO)).toMatchObject({ backoffRpe: null, clusterRpe: null });
+    expect(desativarCluster(estado({ topSetRpe: 9, ...emCluster({ top1: UM_BLOCO }) }), EX, ULTIMO)).toMatchObject({ topSetRpe: null });
+    expect(ativarDeload(estado())).toMatchObject({ backoffRpe: null, topSetRpe: null });
   });
 
   it("rascunho antigo (sem RPE) ou com RPE inválido abre com RPE vazio", () => {
@@ -139,8 +154,16 @@ describe("estadoExercicio — domain", () => {
   });
 
   it("sanitizeExerciseState completa rascunho antigo ou corrompido", () => {
-    const s = sanitizeExerciseState({ topSetKg: "90", clusterSeries: null, seriesValidas: 9 } as unknown as Partial<ExerciseState>);
-    expect(s).toMatchObject({ topSetKg: "90", clusterSeries: [], seriesValidas: 2, clusterActiveSerie: 1 });
+    const s = sanitizeExerciseState({ topSetKg: "90", blocos: null, cluster: { top1: "sim" }, seriesValidas: 9 } as unknown as Partial<ExerciseState>);
+    expect(s).toMatchObject({ topSetKg: "90", seriesValidas: 2, cluster: SEM_CLUSTER });
+    expect(s.blocos).toEqual({ top1: [], top2: [], extra: [], serie4: [] });
+  });
+
+  it("rascunho do Cluster antigo (Série 1 e Série 2) abre com o Top Set 1 e o Top Set 2 em cluster", () => {
+    const s = sanitizeExerciseState({ tecnica: "RP", clusterSeries: [{ kg: "16", reps: "3" }], clusterSeries2: [{ kg: "16", reps: "2" }] });
+    expect(s.cluster).toEqual({ ...SEM_CLUSTER, top1: true, top2: true });
+    expect(s.blocos.top1).toEqual([{ kg: "16", reps: "3" }]);
+    expect(s.blocos.top2).toEqual([{ kg: "16", reps: "2" }]);
   });
 
   describe("Cluster Set dinâmico (RG16)", () => {
@@ -149,13 +172,13 @@ describe("estadoExercicio — domain", () => {
 
     it("sem clusterBlocos cada série começa com 3 blocos vazios", () => {
       const p = ativarCluster(estado(), EX);
-      expect(p.clusterSeries).toEqual(blocosVazios(3));
-      expect(p.clusterSeries2).toHaveLength(3);
+      expect(p.blocos?.top1).toEqual(blocosVazios(3));
+      expect(p.blocos?.top2).toHaveLength(3);
       expect(blocosVazios()).toHaveLength(3);
     });
 
     it.each([4, 6, 8])("com clusterBlocos %i começa com o número do plano", (n) => {
-      expect(ativarCluster(estado(), { ...EX, clusterBlocos: n }).clusterSeries).toHaveLength(n);
+      expect(ativarCluster(estado(), { ...EX, clusterBlocos: n }).blocos?.top1).toHaveLength(n);
     });
 
     describe("+ bloco", () => {
@@ -221,14 +244,14 @@ describe("estadoExercicio — domain", () => {
       });
 
       it("só sugestão não é progresso (sem [alteracoes_nao_salvas])", () => {
-        const s = estado({ tecnica: "RP", clusterSeries: [b("", ""), sug("16"), sug("16")] });
-        expect(temProgresso({ ...s, tecnica: null, clusterSeries: s.clusterSeries })).toBe(false);
-        expect(temProgresso({ ...s, tecnica: null, clusterSeries: [b("16", ""), sug("16")] })).toBe(true);
+        const blocos = (top1: BlocoCluster[]) => ({ top1, top2: [], extra: [], serie4: [] });
+        expect(temProgresso(estado({ blocos: blocos([b("", ""), sug("16"), sug("16")]) }))).toBe(false);
+        expect(temProgresso(estado({ blocos: blocos([b("16", ""), sug("16")]) }))).toBe(true);
       });
 
       it("o rascunho guarda a sugestão", () => {
-        const s = sanitizeExerciseState({ clusterSeries: [{ kg: "16", reps: "3" }, { kg: "16", reps: "", kgSugerido: true }] });
-        expect(s.clusterSeries).toEqual([b("16", "3"), sug("16")]);
+        const s = sanitizeExerciseState({ blocos: { top1: [{ kg: "16", reps: "3" }, { kg: "16", reps: "", kgSugerido: true }] } });
+        expect(s.blocos.top1).toEqual([b("16", "3"), sug("16")]);
       });
     });
   });

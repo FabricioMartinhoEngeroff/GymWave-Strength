@@ -59,3 +59,50 @@ export function linhasClusterTooltip(series: readonly (readonly Bloco[] | undefi
   if (feitas.length === 1) return [`Cluster ${textoRepsCluster(feitas[0]!.r)}`];
   return feitas.map(({ n, r }, i) => `${i === 0 ? "Cluster " : ""}S${n} ${textoRepsCluster(r)}`);
 }
+
+/** Registro com o que basta para saber onde houve cluster (novo, por série, ou antigo, em 2 séries). */
+type ComCluster = {
+  tecnica?: "RP" | null;
+  topSetBlocos?: readonly Bloco[];
+  clusterSeries?: readonly Bloco[];
+  clusterSeries2?: readonly Bloco[];
+};
+
+/**
+ * O Top Set 1 foi feito em cluster: é a série plotada, então só aí o ponto vira losango
+ * e sai da média, da tendência, do teto e dos alertas (EF_02 seção 6, R4 e R5).
+ * Registro antigo (Cluster com Série 1 e Série 2) conta como Top Set 1 em cluster.
+ */
+export function top1EmCluster(reg: ComCluster): boolean {
+  if ((reg.topSetBlocos?.length ?? 0) > 0) return true;
+  return reg.tecnica === "RP" && ((reg.clusterSeries?.length ?? 0) > 0 || (reg.clusterSeries2?.length ?? 0) > 0);
+}
+
+/** Registro com os blocos de cada série (novo) e as 2 séries do Cluster antigo. */
+type ComBlocosPorSerie = ComCluster & {
+  seriesValidas?: number;
+  backoffBlocos?: readonly Bloco[];
+  extraBlocos?: readonly Bloco[];
+  serie4Blocos?: readonly Bloco[];
+};
+
+/**
+ * Linhas do tooltip dos gráficos (EF_02 seção 6, R4). `marca`: Top Set 1 em cluster, a série
+ * plotada; o ponto vira losango e sai da média e da tendência. `outras`: cluster em outra
+ * série (ex.: "Top Set 2 em cluster 3+2+2 = 7 reps"), só informação, o ponto segue normal.
+ */
+export function linhasClusterDoRegistro(reg: ComBlocosPorSerie): { marca: string[]; outras: string[] } {
+  const top1 = resumoCluster(reg.topSetBlocos);
+  const marca = top1
+    ? [`Cluster ${textoRepsCluster(top1)}`]
+    : top1EmCluster(reg) ? linhasClusterTooltip([reg.clusterSeries, reg.clusterSeries2]) : [];
+  const outras = [
+    { nome: "Top Set 2", blocos: reg.backoffBlocos },
+    { nome: reg.seriesValidas === 4 ? "Série 3" : "Back-off", blocos: reg.extraBlocos },
+    { nome: "Série 4", blocos: reg.serie4Blocos },
+  ].flatMap(({ nome, blocos }) => {
+    const r = resumoCluster(blocos);
+    return r ? [`${nome} em cluster ${textoRepsCluster(r)}`] : [];
+  });
+  return { marca, outras };
+}

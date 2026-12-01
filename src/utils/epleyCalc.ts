@@ -1,4 +1,5 @@
 import type { RegistroExercicio } from "../types/TrainingData";
+import { top1EmCluster } from "./cluster";
 
 export function calcEpley(peso: number, reps: number): number {
   if (peso <= 0) return 0;
@@ -34,8 +35,8 @@ export function estimar1RM(peso: number, reps: number, rpe: number | undefined):
 export function extractReferenceBlock(
   registro: RegistroExercicio
 ): { peso: number; reps: number; rpe?: number } | null {
-  if (registro.tecnica === "RP") {
-    const bloco1 = registro.clusterSeries?.[0] ?? registro.clusterSeries2?.[0];
+  if (top1EmCluster(registro)) {
+    const bloco1 = registro.topSetBlocos?.[0] ?? registro.clusterSeries?.[0] ?? registro.clusterSeries2?.[0];
     if (!bloco1 || bloco1.kg <= 0 || bloco1.reps <= 0) return null;
     return { peso: bloco1.kg, reps: bloco1.reps };
   }

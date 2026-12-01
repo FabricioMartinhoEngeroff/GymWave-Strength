@@ -15,6 +15,12 @@ const st = (over: Partial<ExerciseState> = {}): ExerciseState => ({ ...emptyExer
 const TOP1 = { topSetKg: "100", topSetReps: "7", topSetConfirmed: true };
 const TOP2 = { backoffKg: "100", backoffReps: "6", backoffConfirmed: true };
 const pend = (s: Partial<ExerciseState>) => pendenciasDoTreino([ex("Supino")], { Supino: st(s) });
+const BLOCO = [{ kg: "1", reps: "1" }];
+/** Séries em cluster (EF_02 seção 6). */
+const emCluster = (top1: typeof BLOCO, top2: typeof BLOCO = []) => ({
+  cluster: { top1: true, top2: top2.length > 0, extra: false, serie4: false },
+  blocos: { top1, top2, extra: [], serie4: [] },
+});
 
 describe("pendenciasDoTreino (RG8)", () => {
   it.each([
@@ -28,9 +34,9 @@ describe("pendenciasDoTreino (RG8)", () => {
     ["3 válidas sem Back-off", { ...TOP1, ...TOP2, seriesValidas: 3, extraKg: "90" }, ["Supino: Back-off"]],
     ["3 válidas só com o Top Set 1", { ...TOP1, seriesValidas: 3 }, ["Supino: Top Set 2, Back-off"]],
     ["4 válidas sem a Série 4", { ...TOP1, ...TOP2, seriesValidas: 4, extraKg: "90", extraReps: "5" }, ["Supino: Série 4"]],
-    ["cluster sem confirmar", { tecnica: "RP" }, ["Supino: não preenchido"]],
-    ["cluster sem a Série 2", { tecnica: "RP", tecnicaConfirmed: true, clusterSeries: [{ kg: "1", reps: "1" }] }, ["Supino: Cluster Série 2"]],
-    ["cluster completo", { tecnica: "RP", tecnicaConfirmed: true, clusterSeries: [{ kg: "1", reps: "1" }], clusterSeries2: [{ kg: "1", reps: "1" }] }, []],
+    ["cluster sem confirmar", emCluster(BLOCO), ["Supino: não preenchido"]],
+    ["Top Set 1 em cluster sem o Top Set 2", { topSetConfirmed: true, ...emCluster(BLOCO) }, ["Supino: Top Set 2"]],
+    ["cluster nas duas séries", { topSetConfirmed: true, backoffConfirmed: true, ...emCluster(BLOCO, BLOCO) }, []],
   ] as const)("%s", (_n, estado, esperado) => {
     expect(pend(estado as Partial<ExerciseState>)).toEqual(esperado);
   });
@@ -47,7 +53,7 @@ describe("temProgresso (RG7)", () => {
     ["anotou", { obs: "leve" }, true],
     ["marcou esforço", { topSetRpe: 8 }, true],
     ["deload", { isDeload: true }, true],
-    ["cluster digitado", { tecnica: "RP", clusterSeries: [{ kg: "1", reps: "" }] }, true],
+    ["cluster digitado", { blocos: { top1: [{ kg: "1", reps: "" }], top2: [], extra: [], serie4: [] } }, true],
   ] as const)("%s → %s", (_n, estado, esperado) => expect(temProgresso(st(estado as Partial<ExerciseState>))).toBe(esperado));
 });
 
@@ -57,8 +63,9 @@ describe("rascunho estragado não quebra a tela", () => {
   });
 
   it("campos de tipo errado e blocos inválidos são corrigidos", () => {
-    const s = sanitizeExerciseState({ topSetKg: 90, obs: {}, clusterSeries: [null, { kg: 5 }, { kg: "80", reps: "4" }] } as never);
-    expect(s).toMatchObject({ topSetKg: "90", obs: "", clusterSeries: [{ kg: "", reps: "" }, { kg: "5", reps: "" }, { kg: "80", reps: "4" }] });
+    const s = sanitizeExerciseState({ topSetKg: 90, obs: {}, blocos: { top1: [null, { kg: 5 }, { kg: "80", reps: "4" }], top2: "x" } } as never);
+    expect(s).toMatchObject({ topSetKg: "90", obs: "" });
+    expect(s.blocos).toEqual({ top1: [{ kg: "", reps: "" }, { kg: "5", reps: "" }, { kg: "80", reps: "4" }], top2: [], extra: [], serie4: [] });
   });
 });
 

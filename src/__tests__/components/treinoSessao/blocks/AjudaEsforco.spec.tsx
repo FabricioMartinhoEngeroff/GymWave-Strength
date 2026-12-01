@@ -5,7 +5,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import { EsforcoInput } from "../../../../components/treinoSessao/blocks/EsforcoInput";
 import { BackoffBlock } from "../../../../components/treinoSessao/blocks/BackoffBlock";
-import { ClusterBlock } from "../../../../components/treinoSessao/blocks/ClusterBlock";
 import { SeriesExtrasBlock } from "../../../../components/treinoSessao/blocks/SeriesExtrasBlock";
 import { TopSet2Block } from "../../../../components/treinoSessao/blocks/TopSet2Block";
 import { TopSetBlock } from "../../../../components/treinoSessao/blocks/TopSetBlock";
@@ -169,14 +168,17 @@ describe("AjudaEsforco", () => {
     const estado = (over: Partial<ExerciseState> = {}): ExerciseState => ({ ...emptyExerciseState(), ...over });
     const base = { ex: EX, escala: "RPE" as const, onTrocarEscala, onChange, semEsforco: [] };
     const confirmavel = { ...base, state: estado(), aviso: false, onConfirmar: vi.fn(), onEditar: vi.fn() };
-    const cluster = estado({ tecnica: "RP", clusterSeries: blocosVazios(2), clusterSeries2: blocosVazios(2) });
+    const cluster = estado({
+      cluster: { top1: true, top2: false, extra: false, serie4: false },
+      blocos: { top1: blocosVazios(2), top2: [], extra: [], serie4: [] },
+    });
 
     it.each([
       ["Top Set 1", <TopSetBlock {...confirmavel} />, 1],
       ["Top Set 2", <TopSet2Block {...confirmavel} />, 1],
       ["Back-off", <BackoffBlock {...base} state={estado()} />, 1],
       ["Série 3 e Série 4", <SeriesExtrasBlock {...base} state={estado()} />, 2],
-      ["Cluster Set", <ClusterBlock {...base} state={cluster} aviso={false} onAbrirSerie={vi.fn()} onFinalizarSerie1={vi.fn()} onConfirmar={vi.fn()} />, 1],
+      ["Top Set 1 em cluster", <TopSetBlock {...confirmavel} state={cluster} />, 1],
     ])("%s", (_nome, bloco, total) => {
       render(bloco);
       expect(screen.getAllByRole("button", { name: BOTAO })).toHaveLength(total);

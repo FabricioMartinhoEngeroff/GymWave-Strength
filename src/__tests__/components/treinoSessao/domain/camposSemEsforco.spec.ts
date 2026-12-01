@@ -18,7 +18,12 @@ const EXTRA = { extraKg: "90", extraReps: "9" };
 const SERIE4 = { serie4Kg: "90", serie4Reps: "8" };
 const BLOCO = [{ kg: "100", reps: "4" }];
 const VAZIO = [{ kg: "", reps: "" }];
-const CLUSTER = { tecnica: "RP", tecnicaConfirmed: true, clusterSeries: BLOCO, clusterSeries2: BLOCO };
+/** Top Set 1 e Top Set 2 em cluster, confirmados (EF_02 seção 6). */
+const emCluster = (top1: typeof BLOCO, top2: typeof BLOCO) => ({
+  cluster: { top1: true, top2: true, extra: false, serie4: false },
+  blocos: { top1, top2, extra: [], serie4: [] },
+});
+const CLUSTER = { topSetConfirmed: true, backoffConfirmed: true, ...emCluster(BLOCO, BLOCO) };
 
 describe("camposSemEsforco (RG27)", () => {
   it.each([
@@ -38,11 +43,11 @@ describe("camposSemEsforco (RG27)", () => {
     ["1 válida", { ...TOP1, ...TOP2, seriesValidas: 1 }, ["topSetRpe"]],
     ["deload", { ...TOP1, ...TOP2, isDeload: true }, ["topSetRpe"]],
     ["pulado", { ...TOP1, skipped: true }, []],
-    ["cluster sem nenhum", CLUSTER, ["clusterRpe", "clusterRpe2"]],
-    ["cluster só com o da Série 1", { ...CLUSTER, clusterRpe: 9 }, ["clusterRpe2"]],
-    ["cluster completo", { ...CLUSTER, clusterRpe: 9, clusterRpe2: 10 }, []],
-    ["cluster sem confirmar", { ...CLUSTER, tecnicaConfirmed: false }, []],
-    ["cluster com a Série 2 vazia", { ...CLUSTER, clusterSeries2: VAZIO, clusterRpe: 9 }, []],
+    ["cluster sem nenhum", CLUSTER, ["topSetRpe", "backoffRpe"]],
+    ["cluster só com o do Top Set 1", { ...CLUSTER, topSetRpe: 9 }, ["backoffRpe"]],
+    ["cluster completo", { ...CLUSTER, topSetRpe: 9, backoffRpe: 10 }, []],
+    ["cluster sem confirmar", { ...CLUSTER, topSetConfirmed: false }, []],
+    ["cluster com o Top Set 2 vazio", { ...CLUSTER, ...emCluster(BLOCO, VAZIO), topSetRpe: 9 }, []],
     ["cluster pulado", { ...CLUSTER, skipped: true }, []],
   ] as const)("%s", (_n, estado, esperado) => {
     expect(camposSemEsforco(st(estado as unknown as Partial<ExerciseState>))).toEqual(esperado);
@@ -56,7 +61,7 @@ describe("seriesSemEsforco: lista por exercício (RG27)", () => {
   it("nomeia cada série", () => {
     expect(lista({ Supino: { ...TOP1, ...TOP2, ...EXTRA, seriesValidas: 3 } })).toEqual(["Supino: Top Set 1, Top Set 2, Back-off"]);
     expect(lista({ Supino: { ...TOP1, ...TOP2, ...EXTRA, ...SERIE4, seriesValidas: 4, topSetRpe: 8, backoffRpe: 8 } })).toEqual(["Supino: Série 3, Série 4"]);
-    expect(lista({ Supino: CLUSTER as Partial<ExerciseState> })).toEqual(["Supino: Cluster Série 1, Cluster Série 2"]);
+    expect(lista({ Supino: CLUSTER as Partial<ExerciseState> })).toEqual(["Supino: Top Set 1, Top Set 2"]);
   });
 
   it("só os exercícios com falta; completo, pulado e não preenchido ficam de fora", () => {

@@ -1,34 +1,9 @@
 import { grupoMuscular } from "../data/muscleMap";
-import type { Logbook, RegistroExercicio } from "../types/TrainingData";
+import type { Logbook } from "../types/TrainingData";
 import { dataBRparaISO, parseDataBR } from "./datas";
 import { volumeESeriesDoRegistro } from "./seriesValidas";
 import { slugExercicio } from "./registros";
 import { carregarDados, carregarLogbookCompleto } from "./storage";
-
-type ClusterSerie = { kg: number; reps: number }[] | undefined;
-
-/**
- * Volume e séries válidas de um registro Cluster Set.
- * O volume soma todos os blocos das duas séries; cada série cluster com ao menos
- * um bloco válido conta como 1 série válida (máx. 2), não cada bloco.
- * Retorna null se o registro não for cluster.
- */
-function clusterVolAndSets(reg: RegistroExercicio): { vol: number; sets: number } | null {
-  const series: ClusterSerie[] = [reg.clusterSeries, reg.clusterSeries2];
-  const temCluster = series.some((s) => s && s.length > 0);
-  if (!temCluster) return null;
-  let vol = 0;
-  let sets = 0;
-  series.forEach((blocos) => {
-    if (!blocos || blocos.length === 0) return;
-    let serieTemBloco = false;
-    blocos.forEach((b) => {
-      if (b.kg > 0 && b.reps > 0) { vol += b.kg * b.reps; serieTemBloco = true; }
-    });
-    if (serieTemBloco) sets++;
-  });
-  return { vol, sets };
-}
 
 // Salvar treino grava o mesmo treino em "registros" (lido como logbook) e no resumo
 // "dadosTreino". Para não somar duas vezes, a entrada do dadosTreino só conta quando
@@ -151,16 +126,8 @@ export function calcVolumeLoad(granularity: "week" | "month" = "week", weeks: nu
       const ts = reg.dataTs;
       if (!ts) return;
 
-      let vol = 0;
-      let sets = 0;
-
-      const cluster = clusterVolAndSets(reg);
-      if (cluster) {
-        vol = cluster.vol;
-        sets = cluster.sets;
-      } else {
-        ({ volume: vol, series: sets } = volumeESeriesDoRegistro(reg));
-      }
+      // Cluster (por série ou antigo) soma todos os blocos e conta 1 válida por série.
+      const { volume: vol, series: sets } = volumeESeriesDoRegistro(reg);
       if (vol <= 0) return;
 
       if (ts >= current.start && ts <= current.end) {
@@ -264,15 +231,7 @@ export function calcVolumeLoadPerWeek(weeks: number): VolumeMusculoSemanal[] {
     registros.forEach((reg) => {
       const ts = reg.dataTs;
       if (!ts) return;
-      let vol = 0;
-      let sets = 0;
-      const cluster = clusterVolAndSets(reg);
-      if (cluster) {
-        vol = cluster.vol;
-        sets = cluster.sets;
-      } else {
-        ({ volume: vol, series: sets } = volumeESeriesDoRegistro(reg));
-      }
+      const { volume: vol, series: sets } = volumeESeriesDoRegistro(reg);
       if (vol <= 0) return;
       addToSlot(musculo, ts, vol, sets);
       if (reg.isDeload && semanaAtual && ts >= semanaAtual.start && ts <= semanaAtual.end) comDeload.add(musculo);

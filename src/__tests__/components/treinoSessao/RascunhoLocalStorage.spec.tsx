@@ -193,25 +193,26 @@ describe("RascunhoLocalStorage — Persistência de rascunho no localStorage (RG
   // ── Técnica Cluster Set ────────────────────────────────────────────────────
 
   describe("Restauracao de tecnica Cluster Set", () => {
-    it("restaura estado Cluster Set confirmado (2 series) ao reabrir", () => {
+    it("restaura o Cluster Set confirmado (Top Set 1 e Top Set 2) ao reabrir", () => {
       renderFresh();
       selecionarSessao("Upper A");
       fireEvent.click(screen.getByRole("button", { name: "Cluster Set" }));
-      // Série 1
-      fireEvent.change(screen.getByLabelText(/Bloco 1 kg/i), { target: { value: "80" } });
-      fireEvent.change(screen.getByLabelText(/Bloco 1 reps/i), { target: { value: "5" } });
-      fireEvent.click(screen.getByText(/Finalizar Série 1/i));
-      // Série 2
-      fireEvent.change(screen.getByLabelText(/Bloco 1 kg/i), { target: { value: "75" } });
-      fireEvent.change(screen.getByLabelText(/Bloco 1 reps/i), { target: { value: "4" } });
-      fireEvent.click(screen.getByText("Confirmar Cluster"));
+      // Top Set 1
+      fireEvent.change(screen.getByLabelText(/Top Set 1 bloco 1 kg/i), { target: { value: "80" } });
+      fireEvent.change(screen.getByLabelText(/Top Set 1 bloco 1 reps/i), { target: { value: "5" } });
+      fireEvent.click(screen.getByText("Confirmar e fazer outro cluster (Top Set 2)"));
+      // Top Set 2 (última série do plano)
+      fireEvent.change(screen.getByLabelText(/Top Set 2 bloco 1 kg/i), { target: { value: "75" } });
+      fireEvent.change(screen.getByLabelText(/Top Set 2 bloco 1 reps/i), { target: { value: "4" } });
+      fireEvent.click(screen.getByText("Confirmar Top Set 2"));
 
       cleanup();
       render(<TreinoSessao />);
       selecionarSessao("Upper A");
 
-      expect(screen.getByText(/B1: 80kg × 5reps/i)).toBeInTheDocument();
-      expect(screen.getByText(/B1: 75kg × 4reps/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/Top Set 1 bloco 1 kg/i)).toHaveValue(80);
+      expect(screen.getByLabelText(/Top Set 2 bloco 1 reps/i)).toHaveValue(4);
+      expect(screen.getByText("Editar Top Set 2")).toBeInTheDocument();
     });
   });
 

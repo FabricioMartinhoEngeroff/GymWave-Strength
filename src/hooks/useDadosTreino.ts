@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { RegistroTreino } from "../types/TrainingData";
-import { linhasClusterTooltip } from "../utils/cluster";
+import { linhasClusterDoRegistro, top1EmCluster } from "../utils/cluster";
 import { formatarBR, parseDataBR } from "../utils/datas";
 import { serieFeita, volumeESeriesDoRegistro } from "../utils/seriesValidas";
 import { carregarDados, carregarLogbookCompleto } from "../utils/storage";
@@ -17,8 +17,10 @@ export interface RegistroGraficoRaw {
   volumeLoad: number; // soma de (peso × reps) de todas as séries válidas da sessão
   tecnica?: "RP" | null;
   isDeload?: boolean;
-  /** Sessão em Cluster Set: uma linha por série com a soma das reps (EF_03 RG10.1). */
+  /** Top Set 1 em Cluster Set: uma linha por série com a soma das reps; marca o losango (EF_03 RG10.1). */
   cluster?: string[];
+  /** Cluster em outra série: só no tooltip, o ponto segue normal (EF_02 seção 6, R4). */
+  clusterOutras?: string[];
 }
 
 export type DadosAgrupados = Record<string, RegistroGraficoRaw[]>;
@@ -93,10 +95,10 @@ export function useDadosTreino(): DadosAgrupados {
     // Read from new logbook
     Object.entries(logbook).forEach(([exercicio, registros]) => {
       registros.forEach((reg) => {
-        const temClusterSeries =
+        const clusterAntigo =
           (!!reg.clusterSeries && reg.clusterSeries.length > 0) ||
           (!!reg.clusterSeries2 && reg.clusterSeries2.length > 0);
-        if (reg.topSetKg <= 0 && !temClusterSeries) return;
+        if (reg.topSetKg <= 0 && !clusterAntigo) return;
 
         const dataTs = parseDataBR(reg.data);
         if (dataTs === null) return;
@@ -105,8 +107,8 @@ export function useDadosTreino(): DadosAgrupados {
         let topSet: number;
         let pesos: number[];
 
-        if (temClusterSeries) {
-          // Cluster Set: soma os blocos das 2 séries; o Bloco 1 da Série 1
+        if (clusterAntigo && reg.topSetKg <= 0) {
+          // Cluster Set antigo: soma os blocos das 2 séries; o Bloco 1 da Série 1
           // (mais fresco) representa o esforço máximo da sessão.
           const blocosValidos = [
             ...(reg.clusterSeries ?? []),
@@ -116,11 +118,13 @@ export function useDadosTreino(): DadosAgrupados {
           topSet = blocosValidos[0]?.kg ?? 0;
           pesos = blocosValidos.map((b) => b.kg);
         } else {
+          // Série em cluster: kg do slot = Bloco 1 (o ponto usa o Bloco 1, R4); volume soma os blocos.
           volumeLoad = volumeESeriesDoRegistro(reg).volume;
           topSet = reg.topSetKg;
           pesos = [reg.topSetKg, ...(serieFeita(reg.backoffKg, reg.backoffReps) ? [reg.backoffKg] : [])];
         }
 
+        const linhas = linhasClusterDoRegistro(reg);
         if (!porExe[exercicio]) porExe[exercicio] = [];
         porExe[exercicio].push({
           data: formatarBR(dataTs),
@@ -133,7 +137,8 @@ export function useDadosTreino(): DadosAgrupados {
           volumeLoad,
           tecnica: reg.tecnica ?? null,
           isDeload: reg.isDeload ?? false,
-          ...(temClusterSeries && { cluster: linhasClusterTooltip([reg.clusterSeries, reg.clusterSeries2]) }),
+          ...(top1EmCluster(reg) && { cluster: linhas.marca }),
+          ...(linhas.outras.length > 0 && { clusterOutras: linhas.outras }),
         });
       });
     });

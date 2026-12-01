@@ -419,17 +419,17 @@ describe("registros — formato v3", () => {
     it("gera uma linha por série, fácil de abrir em planilha", () => {
       const csv = exportarCSV([paraRegistro(exercicio({ obs: 'disse "leve"' }))]);
       expect(csv.split("\n")).toEqual([
-        "data,sessao,exercicio,serie,tipo,kg,reps,obs,rpe",
-        '2026-10-13,UA,Supino reto barra,1,top1,85,7,"disse ""leve""",',
-        '2026-10-13,UA,Supino reto barra,2,top2,85,7,"disse ""leve""",',
-        '2026-10-13,UA,Supino reto barra,3,backoff,75,10,"disse ""leve""",',
+        "data,sessao,exercicio,serie,tipo,kg,reps,obs,rpe,bloco",
+        '2026-10-13,UA,Supino reto barra,1,top1,85,7,"disse ""leve""",,',
+        '2026-10-13,UA,Supino reto barra,2,top2,85,7,"disse ""leve""",,',
+        '2026-10-13,UA,Supino reto barra,3,backoff,75,10,"disse ""leve""",,',
       ]);
     });
 
-    it("leva o RPE de cada série na última coluna", () => {
+    it("leva o RPE de cada série na coluna rpe, antes da coluna bloco", () => {
       const linhas = exportarCSV([paraRegistro(exercicio({ topSetRpe: 8.5 }))]).split("\n");
-      expect(linhas[1]).toMatch(/,8\.5$/);
-      expect(linhas[2]).toMatch(/,$/);
+      expect(linhas[1]).toMatch(/,8\.5,$/);
+      expect(linhas[2]).toMatch(/,,$/);
     });
 
     it("protege contra injeção de fórmula no Excel", () => {

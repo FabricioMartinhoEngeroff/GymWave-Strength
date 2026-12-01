@@ -9,8 +9,10 @@ export type PontoGrafico = {
   topSet: number;
   media4: number;
   isDeload: boolean;
-  /** Linhas do tooltip quando a sessão foi em Cluster Set (vazio nas demais, EF_03 RG10.1). */
+  /** Linhas do tooltip quando o Top Set 1 foi em Cluster Set; marca o losango (EF_03 RG10.1). */
   cluster: string[];
+  /** Cluster em outra série: só no tooltip (EF_02 seção 6, R4). */
+  clusterOutras: string[];
 };
 
 /** Deload e Cluster Set ficam fora da média e da tendência (RG10, RG10.1). */
@@ -44,6 +46,7 @@ export function montarSeriePorData(
     topSet: d.topSet,
     isDeload: !!d.isDeload,
     cluster: d.cluster ?? [],
+    clusterOutras: d.clusterOutras ?? [],
   }));
 
   return pontosBase.map((p, i) => {

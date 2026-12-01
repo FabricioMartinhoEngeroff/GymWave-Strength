@@ -780,3 +780,46 @@ export const EsforcoChip = styled.button<{ $ativo: boolean }>`
     }
   }
 `;
+
+/* ── Cluster por série (EF_02 seção 6) ───────────────────────── */
+
+/** Linha com rótulo à esquerda e o "?" à direita; âncora do balão de ajuda. */
+export const LinhaComAjuda = styled.div`
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+`;
+
+export const ModoGrupo = styled.div`
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+`;
+
+export const ModoBtn = styled.button<{ $ativo: boolean }>`
+  && {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid ${(p) => (p.$ativo ? "#2563eb" : "#d1d5db")};
+    background: ${(p) => (p.$ativo ? "#eff6ff" : "#ffffff")};
+    color: ${(p) => (p.$ativo ? "#1d4ed8" : "#6b7280")};
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+`;
+
+/** Seção de uma técnica dentro do balão "O que são as técnicas?". */
+export const AjudaSecao = styled.section`
+  margin-top: 8px;
+`;
+
+export const AjudaSecaoTitulo = styled.h3`
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #111827;
+`;

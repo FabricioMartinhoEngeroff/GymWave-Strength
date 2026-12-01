@@ -114,7 +114,7 @@ export const TooltipProgressao = ({
       {graf.isDeload && (
         <p style={{ margin: "4px 0 0 0", color: "#f87171", fontWeight: 600 }}>⬇ Deload (1 série)</p>
       )}
-      {graf.cluster?.map((linha) => (
+      {[...(graf.cluster ?? []), ...(graf.clusterOutras ?? [])].map((linha) => (
         <p key={linha} style={{ margin: "4px 0 0 0", color: COR_CLUSTER_TEXTO, fontWeight: 600 }}>{linha}</p>
       ))}
     </div>

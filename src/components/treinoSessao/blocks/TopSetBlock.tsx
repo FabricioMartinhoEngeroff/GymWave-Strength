@@ -1,46 +1,42 @@
 import { BatteryCharging } from "lucide-react";
-import { AvisoInline, Card, GhostBtn, Label, PrBox, PrimaryBtn, StatusBox } from "../TreinoSessao.styles";
+import { AvisoInline, Card, GhostBtn, PrBox, PrimaryBtn, StatusBox } from "../TreinoSessao.styles";
 import { serieValida } from "../domain/estadoExercicio";
-import { EsforcoInput } from "./EsforcoInput";
-import { SerieInputs } from "./SerieInputs";
+import { ConfirmarCluster, SerieComModo } from "./SerieComModo";
 import type { BlocoConfirmavelProps } from "./tipos";
 
-export function TopSetBlock({ ex, state, aviso, onChange, onConfirmar, onEditar, escala, onTrocarEscala, semEsforco }: BlocoConfirmavelProps) {
+export function TopSetBlock(props: BlocoConfirmavelProps) {
+  const { state, aviso, onChange, onConfirmar, onEditar, cluster } = props;
+  const emCluster = state.cluster.top1;
   return (
     <Card style={{ background: "#fafafa" }}>
-      <Label>Top Set 1</Label>
-      <SerieInputs
-        titulo="Top Set 1"
-        exercicio={ex.nome}
-        kg={state.topSetKg}
-        reps={state.topSetReps}
-        onKg={(v) => onChange({ topSetKg: v, topSetKgIsSuggestion: false })}
-        onReps={(v) => onChange({ topSetReps: v, topSetRepsSuggestion: false })}
-        sugestao={state.topSetKgIsSuggestion && !state.topSetConfirmed}
-        aviso={aviso}
-      />
-      <EsforcoInput
-        serie="Top Set 1"
-        exercicio={ex.nome}
-        valor={state.topSetRpe}
-        onChange={(rpe) => onChange({ topSetRpe: rpe })}
-        escala={escala}
-        onTrocarEscala={onTrocarEscala}
-        aviso={semEsforco.includes("topSetRpe")}
+      <SerieComModo
+        {...props}
+        serie="top1"
+        avisoCluster={aviso}
+        direto={{
+          onKg: (v) => onChange({ topSetKg: v, topSetKgIsSuggestion: false }),
+          onReps: (v) => onChange({ topSetReps: v, topSetRepsSuggestion: false }),
+          sugestao: state.topSetKgIsSuggestion && !state.topSetConfirmed,
+          aviso,
+        }}
       />
 
       {!state.topSetConfirmed ? (
-        <>
-          <PrimaryBtn
-            type="button"
-            onClick={onConfirmar}
-            disabled={!serieValida(state.topSetKg, state.topSetReps)}
-            style={{ marginTop: 8 }}
-          >
-            Confirmar Top Set 1
-          </PrimaryBtn>
-          {aviso && <AvisoInline>⚠ Preencha o peso e as repetições do Top Set 1 antes de confirmar.</AvisoInline>}
-        </>
+        emCluster && cluster ? (
+          <ConfirmarCluster state={state} serie="top1" onConfirmar={(destino) => cluster.onConfirmar("top1", destino)} />
+        ) : (
+          <>
+            <PrimaryBtn
+              type="button"
+              onClick={onConfirmar}
+              disabled={!serieValida(state.topSetKg, state.topSetReps)}
+              style={{ marginTop: 8 }}
+            >
+              Confirmar Top Set 1
+            </PrimaryBtn>
+            {aviso && <AvisoInline>⚠ Preencha o peso e as repetições do Top Set 1 antes de confirmar.</AvisoInline>}
+          </>
+        )
       ) : (
         <>
           {state.prConfirmado && (

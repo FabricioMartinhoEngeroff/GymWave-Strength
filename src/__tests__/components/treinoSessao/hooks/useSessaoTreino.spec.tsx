@@ -151,9 +151,11 @@ describe("useSessaoTreino — hook", () => {
     act(() => result.current.alternarDeload());
     expect(result.current.state.isDeload).toBe(true);
     act(() => result.current.alternarCluster());
-    expect(result.current.state).toMatchObject({ isDeload: false, tecnica: "RP" });
+    expect(result.current.state.isDeload).toBe(false);
+    expect(result.current.state.cluster.top1).toBe(true);
     act(() => result.current.alternarDeload());
-    expect(result.current.state).toMatchObject({ isDeload: true, tecnica: null });
+    expect(result.current.state.isDeload).toBe(true);
+    expect(Object.values(result.current.state.cluster)).not.toContain(true);
   });
 
   it("salvar: grava, limpa o rascunho e mostra o resumo", () => {

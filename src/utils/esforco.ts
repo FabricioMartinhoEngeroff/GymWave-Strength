@@ -1,4 +1,5 @@
 import type { RegistroExercicio } from "../types/TrainingData";
+import { top1EmCluster } from "./cluster";
 
 // ─── Esforço por série (RPE / RIR) ────────────────────────────────────────────
 // O dado gravado é sempre RPE; RIR é só outra forma de ler: RIR = 10 − RPE.
@@ -86,13 +87,13 @@ const diasEntre = (antigo: TopSet, recente: TopSet) => (recente.ts - antigo.ts) 
 
 /**
  * Top Sets 1 comparáveis, do mais recente para o mais antigo: mesma carga, com RPE, sem
- * Cluster Set e só depois do último deload (um deload zera a contagem).
+ * Top Set 1 em cluster e só depois do último deload (um deload zera a contagem).
  * A carga de referência é a do último treino da sessão (ou do exercício, se a
  * sessão ainda não tem histórico).
  */
 function topSetsNaMesmaCarga(registros: RegistroExercicio[], treinoId: string): { kg: number; topSets: TopSet[] } | null {
   const recentes = registros
-    .filter((r) => r.tecnica !== "RP" && r.topSetKg > 0)
+    .filter((r) => !top1EmCluster(r) && r.topSetKg > 0)
     .sort((a, b) => b.dataTs - a.dataTs);
   const deload = recentes.findIndex((r) => r.isDeload);
   const ciclo = deload === -1 ? recentes : recentes.slice(0, deload);

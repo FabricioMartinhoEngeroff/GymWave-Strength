@@ -17,6 +17,12 @@ const EX: ExercicioSessao = {
 const montar = (over: Partial<ExerciseState>, ultimo: Parameters<typeof montarRegistro>[0]["ultimo"] = null) =>
   montarRegistro({ ex: EX, state: { ...emptyExerciseState(), ...over }, treinoId: "UA", data: "13/10/2026", ultimo });
 
+/** Liga o cluster nas séries dadas, com os blocos (EF_02 seção 6). */
+const emCluster = (blocos: Partial<ExerciseState["blocos"]>): Partial<ExerciseState> => ({
+  cluster: { top1: false, top2: false, extra: false, serie4: false, ...Object.fromEntries(Object.keys(blocos).map((s) => [s, true])) },
+  blocos: { top1: [], top2: [], extra: [], serie4: [], ...blocos },
+});
+
 const FEITO = { topSetKg: "100", topSetReps: "8", topSetConfirmed: true, backoffKg: "100", backoffReps: "6", backoffConfirmed: true };
 
 describe("montarRegistro — domain", () => {
@@ -57,8 +63,8 @@ describe("montarRegistro — domain", () => {
       expect(r?.registro.serie4Kg).toBeUndefined();
     });
 
-    it("Top Set 2 não confirmado (só sugestão) não é gravado, nem o Back-off que nem abriu", () => {
-      const r = montar({ ...TRES, backoffConfirmed: false, backoffRpe: 9 });
+    it("Top Set 2 não confirmado (só sugestão) não é gravado, nem o Back-off só com a sugestão", () => {
+      const r = montar({ ...TRES, backoffConfirmed: false, backoffRpe: 9, extraKgIsSuggestion: true, extraRepsSuggestion: true });
       expect(r?.registro).toMatchObject({ backoffKg: 0, backoffReps: 0, backoffRpe: undefined, extraKg: undefined });
       expect(r?.legado).toMatchObject({ pesos: ["100"], reps: ["8"] });
     });
@@ -73,7 +79,7 @@ describe("montarRegistro — domain", () => {
     });
 
     it("cluster confirmado e depois esvaziado não grava", () => {
-      expect(montar({ tecnica: "RP", tecnicaConfirmed: true, clusterSeries: [{ kg: "", reps: "" }] })).toBeNull();
+      expect(montar({ topSetConfirmed: true, ...emCluster({ top1: [{ kg: "", reps: "" }] }) })).toBeNull();
     });
   });
 
@@ -103,30 +109,30 @@ describe("montarRegistro — domain", () => {
       .toEqual(["100", "100", "100", "95"]);
   });
 
-  it("cluster grava só blocos válidos e nunca bate teto", () => {
+  it("cluster grava só blocos válidos e o Top Set 1 em cluster nunca bate teto", () => {
     const r = montar({
-      tecnica: "RP", tecnicaConfirmed: true,
-      clusterSeries: [{ kg: "100", reps: "4" }, { kg: "", reps: "" }], clusterSeries2: [{ kg: "90", reps: "3" }],
+      topSetConfirmed: true, backoffConfirmed: true,
+      ...emCluster({ top1: [{ kg: "100", reps: "4" }, { kg: "", reps: "" }, { kg: "100", reps: "4" }], top2: [{ kg: "90", reps: "3" }] }),
     });
     expect(r?.registro).toMatchObject({
-      tecnica: "RP", topSetBateuTeto: false, clusterSeries: [{ kg: 100, reps: 4 }], clusterSeries2: [{ kg: 90, reps: 3 }],
+      tecnica: "RP", topSetBateuTeto: false, topSetKg: 100, topSetReps: 8, backoffKg: 90, backoffReps: 3,
+      topSetBlocos: [{ kg: 100, reps: 4 }, { kg: 100, reps: 4 }], backoffBlocos: [{ kg: 90, reps: 3 }],
     });
-    expect(r?.legado).toMatchObject({ pesos: ["100", "90"], reps: ["4", "3"] });
+    expect(r?.registro.clusterSeries).toBeUndefined();
+    expect(r?.legado).toMatchObject({ pesos: ["100", "100", "90"], reps: ["4", "4", "3"] });
   });
 
   it("cluster dinâmico: bloco vazio no meio e peso só sugerido não são gravados; formato igual (RG16)", () => {
     const r = montar({
-      tecnica: "RP", tecnicaConfirmed: true, seriesValidas: 1, clusterRpe: 9,
-      clusterSeries: [
+      topSetConfirmed: true, seriesValidas: 1, topSetRpe: 9,
+      ...emCluster({ top1: [
         { kg: "16", reps: "3" }, { kg: "", reps: "" }, { kg: "16", reps: "3", kgSugerido: true },
         { kg: "16", reps: "3", kgSugerido: true }, { kg: "16", reps: "", kgSugerido: true },
-      ],
+      ] }),
     });
-    expect(r?.registro.clusterSeries).toEqual([{ kg: 16, reps: 3 }, { kg: 16, reps: 3 }, { kg: 16, reps: 3 }]);
-    expect(r?.registro.clusterSeries2).toBeUndefined();
-    expect(paraRegistro(r!.registro).series).toEqual([
-      { tipo: "cluster1", kg: 16, reps: 3 }, { tipo: "cluster1", kg: 16, reps: 3 }, { tipo: "cluster1", kg: 16, reps: 3, rpe: 9 },
-    ]);
+    const blocos = [{ kg: 16, reps: 3 }, { kg: 16, reps: 3 }, { kg: 16, reps: 3 }];
+    expect(r?.registro.topSetBlocos).toEqual(blocos);
+    expect(paraRegistro(r!.registro).series).toEqual([{ tipo: "top1", kg: 16, reps: 9, rpe: 9, blocos }]);
   });
 
   it("grava o RPE só das séries que existem no registro", () => {
@@ -137,18 +143,19 @@ describe("montarRegistro — domain", () => {
       .toMatchObject({ extraRpe: 10, serie4Rpe: undefined });
   });
 
-  it("cluster grava o RPE de cada série e nenhum RPE de Top Set", () => {
+  it("cluster grava o RPE no campo da própria série; série em cluster sem bloco não leva RPE", () => {
     const r = montar({
-      tecnica: "RP", tecnicaConfirmed: true, topSetRpe: 8, clusterRpe: 9, clusterRpe2: 10,
-      clusterSeries: [{ kg: "100", reps: "4" }], clusterSeries2: [],
+      topSetConfirmed: true, backoffConfirmed: true, topSetRpe: 9, backoffRpe: 10,
+      ...emCluster({ top1: [{ kg: "100", reps: "4" }], top2: [{ kg: "", reps: "" }] }),
     });
-    expect(r?.registro).toMatchObject({ topSetRpe: undefined, clusterRpe: 9, clusterRpe2: undefined });
+    expect(r?.registro).toMatchObject({ topSetRpe: 9, backoffRpe: undefined });
+    expect(r?.registro.clusterRpe).toBeUndefined();
   });
 
   it("não grava exercício pulado, não confirmado ou sem peso", () => {
     expect(montar({ ...FEITO, skipped: true })).toBeNull();
     expect(montar({ ...FEITO, topSetConfirmed: false })).toBeNull();
     expect(montar({ ...FEITO, topSetKg: "" })).toBeNull();
-    expect(montar({ tecnica: "RP", tecnicaConfirmed: false })).toBeNull();
+    expect(montar(emCluster({ top1: [{ kg: "100", reps: "3" }] }))).toBeNull();
   });
 });

@@ -5,14 +5,15 @@ import { ExerciseGif } from "./ExerciseGif";
 import { ProgressBanner } from "./ProgressBanner";
 import {
   Badge, ExerciseCard, ExHeader, ExName, ExSub, GhostBtn, ObsInput, PrimaryBtn,
-  TecnicaCard, TecnicaChip, TecnicaLabel,
+  LinhaComAjuda, TecnicaCard, TecnicaChip, TecnicaLabel,
 } from "./TreinoSessao.styles";
+import { AjudaTecnicas } from "./blocks/AjudaTecnicas";
 import { BackoffBlock } from "./blocks/BackoffBlock";
-import { ClusterBlock } from "./blocks/ClusterBlock";
 import { DeloadBlock } from "./blocks/DeloadBlock";
 import { SeriesExtrasBlock } from "./blocks/SeriesExtrasBlock";
 import { TopSet2Block } from "./blocks/TopSet2Block";
 import { TopSetBlock } from "./blocks/TopSetBlock";
+import { chipClusterAtivo } from "./domain/estadoExercicio";
 import { rpeAlvoDoExercicio } from "./domain/rpeAlvo";
 import type { SessaoTreino } from "./hooks/useSessaoTreino";
 
@@ -28,7 +29,9 @@ export function ExercicioCard({ treino, ex }: { treino: SessaoTreino; ex: Exerci
   const { state, avisos, treinoId, atualizar } = treino;
   const escala = { escala: treino.escala, onTrocarEscala: treino.alternarEscala };
   const rpeAlvo = rpeAlvoDoExercicio(ex);
-  const bloco = { ...escala, ex, state, onChange: atualizar, semEsforco: treino.semEsforco };
+  // Cada série pode ser direta ou cluster (EF_02 seção 6); no Deload, só o Top Set 1 direto.
+  const cluster = state.isDeload ? undefined : { onAlternarModo: treino.alternarModo, onConfirmar: treino.confirmarCluster };
+  const bloco = { ...escala, ex, state, onChange: atualizar, semEsforco: treino.semEsforco, cluster };
   const topSet = {
     ...bloco,
     aviso: avisos.topSet,
@@ -36,7 +39,8 @@ export function ExercicioCard({ treino, ex }: { treino: SessaoTreino; ex: Exerci
     onConfirmar: treino.confirmTopSet,
     onEditar: () => atualizar({ topSetConfirmed: false, prConfirmado: false }),
   };
-  const topSetsFeitos = state.topSetConfirmed && state.backoffConfirmed;
+  // Depois do Top Set 1, as séries seguintes ficam à mão: dá para pular uma (fica não feita, RG24).
+  const seguintesAbertas = state.topSetConfirmed;
 
   return (
     <ExerciseCard>
@@ -75,33 +79,27 @@ export function ExercicioCard({ treino, ex }: { treino: SessaoTreino; ex: Exerci
         escala={treino.escala}
       />
 
-      {/* Chips sempre visíveis; o Cluster substitui os Top Sets quando ativo */}
+      {/* Chips sempre visíveis. Cluster Set é atalho: liga o cluster em todas as séries (R6). */}
       <TecnicaCard style={{ background: "#fafafa" }}>
-        <TecnicaLabel>Técnicas</TecnicaLabel>
-        <div style={{ display: "flex", gap: 8, marginBottom: state.tecnica ? 12 : 0 }}>
-          <TecnicaChip $active={state.tecnica === "RP"} onClick={treino.alternarCluster} type="button">
+        <LinhaComAjuda style={{ marginBottom: 6 }}>
+          <TecnicaLabel style={{ margin: 0 }}>Técnicas</TecnicaLabel>
+          <AjudaTecnicas />
+        </LinhaComAjuda>
+        <div style={{ display: "flex", gap: 8 }}>
+          <TecnicaChip $active={chipClusterAtivo(state)} aria-pressed={chipClusterAtivo(state)} onClick={treino.alternarCluster} type="button">
             <Layers size={14} strokeWidth={1.8} aria-hidden />
             Cluster Set
           </TecnicaChip>
-          <TecnicaChip $active={state.isDeload} onClick={treino.alternarDeload} type="button">
+          <TecnicaChip $active={state.isDeload} aria-pressed={state.isDeload} onClick={treino.alternarDeload} type="button">
             <BatteryCharging size={14} strokeWidth={1.8} aria-hidden />
             Deload
           </TecnicaChip>
         </div>
-        {state.tecnica && (
-          <ClusterBlock
-            {...bloco}
-            aviso={avisos.tecnica}
-            onAbrirSerie={treino.abrirSerieCluster}
-            onFinalizarSerie1={() => treino.abrirSerieCluster(2)}
-            onConfirmar={treino.confirmTecnica}
-          />
-        )}
       </TecnicaCard>
 
-      {!state.tecnica && state.isDeload && <DeloadBlock {...topSet} />}
+      {state.isDeload && <DeloadBlock {...topSet} />}
 
-      {!state.tecnica && !state.isDeload && (
+      {!state.isDeload && (
         <>
           <TopSetBlock {...topSet} />
           {state.topSetConfirmed && state.seriesValidas !== 1 && (
@@ -113,8 +111,8 @@ export function ExercicioCard({ treino, ex }: { treino: SessaoTreino; ex: Exerci
               onEditar={() => atualizar({ backoffConfirmed: false })}
             />
           )}
-          {topSetsFeitos && state.seriesValidas === 3 && <BackoffBlock {...bloco} />}
-          {topSetsFeitos && state.seriesValidas === 4 && <SeriesExtrasBlock {...bloco} />}
+          {seguintesAbertas && state.seriesValidas === 3 && <BackoffBlock {...bloco} />}
+          {seguintesAbertas && state.seriesValidas === 4 && <SeriesExtrasBlock {...bloco} />}
         </>
       )}
 

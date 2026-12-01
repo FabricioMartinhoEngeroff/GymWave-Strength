@@ -4,7 +4,7 @@
  *         tela de revisão, alterações não salvas.
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { renderComMensagens } from "../mensagens/helpers";
 import TreinoSessao from "../../../components/treinoSessao/TreinoSessao";
 import { marcarEsforco, STATUS_DE_RESULTADO } from "./helpers";
@@ -950,13 +950,13 @@ describe("TreinoSessao — Fluxo Saizen Top Set + Back-off", () => {
     });
   });
 
-  // ── Técnica Cluster Set (2 séries) ──────────────────────────────────────
+  // ── Técnica Cluster Set (atalho: liga o cluster em todas as séries) ────────
 
-  describe("Tecnica Cluster Set — 2 series em blocos dinamicos (RG16)", () => {
-    /** Preenche o Bloco n da série ativa. */
-    function preencherBloco(n: number, kg: string, reps: string) {
-      fireEvent.change(screen.getByLabelText(new RegExp(`Bloco ${n} kg`, "i")), { target: { value: kg } });
-      fireEvent.change(screen.getByLabelText(new RegExp(`Bloco ${n} reps`, "i")), { target: { value: reps } });
+  describe("Tecnica Cluster Set — cluster por série, blocos dinamicos (RG16, EF_02 seção 6)", () => {
+    /** Preenche o Bloco n da série. */
+    function preencherBloco(serie: string, n: number, kg: string, reps: string) {
+      fireEvent.change(screen.getByLabelText(new RegExp(`${serie} bloco ${n} kg`, "i")), { target: { value: kg } });
+      fireEvent.change(screen.getByLabelText(new RegExp(`${serie} bloco ${n} reps`, "i")), { target: { value: reps } });
     }
 
     it("chip Cluster Set e exibido na secao Tecnica", () => {
@@ -978,13 +978,14 @@ describe("TreinoSessao — Fluxo Saizen Top Set + Back-off", () => {
       expect(screen.queryByLabelText(/Top Set 2 kg/i)).not.toBeInTheDocument();
     });
 
-    it("exibe navegacao entre Serie 1 e Serie 2", () => {
+    it("o chip deixa o Top Set 1 em cluster no seletor de modo da série (R6)", () => {
       renderFresh();
       selecionarSessao("Upper A");
       fireEvent.click(screen.getByRole("button", { name: "Cluster Set" }));
 
-      expect(screen.getByRole("button", { name: "Série 1" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Série 2" })).toBeInTheDocument();
+      const modo = screen.getByRole("group", { name: "Modo Top Set 1" });
+      expect(within(modo).getByRole("button", { name: "Cluster" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("button", { name: "Cluster Set" })).toHaveAttribute("aria-pressed", "true");
     });
 
     it("Blocos 1 a 3 tem campos de peso e reps acessiveis", () => {
@@ -1025,31 +1026,30 @@ describe("TreinoSessao — Fluxo Saizen Top Set + Back-off", () => {
       expect(screen.getByTestId("leitura-cluster")).toHaveTextContent("3+3+3 = 9 reps · 16 kg · 144 kg·reps");
     });
 
-    it("finalizar Serie 1 sem dados exibe aviso de bloco obrigatorio", () => {
+    it("confirmar o Top Set 1 em cluster sem bloco exibe aviso de bloco obrigatorio", () => {
       renderFresh();
       selecionarSessao("Upper A");
       fireEvent.click(screen.getByRole("button", { name: "Cluster Set" }));
-      fireEvent.click(screen.getByText(/Finalizar Série 1/i));
+      fireEvent.click(screen.getByText("Confirmar e fazer outro cluster (Top Set 2)"));
 
       expect(screen.getByText(/Preencha pelo menos um bloco/i)).toBeInTheDocument();
+      expect(screen.queryByText("Editar Top Set 1")).not.toBeInTheDocument();
     });
 
-    it("preencher as 2 series e confirmar exibe resumo com S1 e S2", () => {
+    it("preencher Top Set 1 e Top Set 2 em cluster: cada um com a sua leitura", () => {
       renderFresh();
       selecionarSessao("Upper A");
       fireEvent.click(screen.getByRole("button", { name: "Cluster Set" }));
 
-      // Série 1
-      preencherBloco(1, "100", "5");
-      fireEvent.click(screen.getByText(/Finalizar Série 1/i));
-      // Série 2
-      preencherBloco(1, "90", "4");
-      fireEvent.click(screen.getByText("Confirmar Cluster"));
+      preencherBloco("Top Set 1", 1, "100", "5");
+      fireEvent.click(screen.getByText("Confirmar e fazer outro cluster (Top Set 2)"));
+      preencherBloco("Top Set 2", 1, "90", "4");
+      fireEvent.click(screen.getByText("Confirmar Top Set 2"));
 
-      expect(screen.getByText(/S1 · 5 = 5 reps · 100 kg · 500 kg·reps/)).toBeInTheDocument();
-      expect(screen.getByText(/B1: 100kg × 5reps/i)).toBeInTheDocument();
-      expect(screen.getByText(/S2 · 4 = 4 reps · 90 kg · 360 kg·reps/)).toBeInTheDocument();
-      expect(screen.getByText(/B1: 90kg × 4reps/i)).toBeInTheDocument();
+      const [leitura1, leitura2] = screen.getAllByTestId("leitura-cluster");
+      expect(leitura1).toHaveTextContent("5 = 5 reps · 100 kg · 500 kg·reps");
+      expect(leitura2).toHaveTextContent("4 = 4 reps · 90 kg · 360 kg·reps");
+      expect(screen.getByText("Editar Top Set 2")).toBeInTheDocument();
     });
 
     it("desativar Cluster Set clicando novamente restaura Top Set e Back-off", () => {
@@ -1062,35 +1062,34 @@ describe("TreinoSessao — Fluxo Saizen Top Set + Back-off", () => {
       expect(screen.getByText("Top Set 1")).toBeInTheDocument();
     });
 
-    it("salvar treino Cluster Set persiste as 2 series no logbook", () => {
+    it("salvar treino com as 2 series em cluster persiste os blocos de cada serie", () => {
       renderFresh();
       selecionarSessao("Upper A");
       fireEvent.click(screen.getByRole("button", { name: "Cluster Set" }));
 
-      // Série 1: 3 + 2 + 2
-      preencherBloco(1, "100", "3");
-      preencherBloco(2, "100", "2");
-      preencherBloco(3, "100", "2");
-      fireEvent.click(screen.getByText(/Finalizar Série 1/i));
-      // Série 2: 3 + 2
-      preencherBloco(1, "95", "3");
-      preencherBloco(2, "95", "2");
-      fireEvent.click(screen.getByText("Confirmar Cluster"));
+      // Top Set 1: 3 + 2 + 2
+      preencherBloco("Top Set 1", 1, "100", "3");
+      preencherBloco("Top Set 1", 2, "100", "2");
+      preencherBloco("Top Set 1", 3, "100", "2");
+      fireEvent.click(screen.getByText("Confirmar e fazer outro cluster (Top Set 2)"));
+      // Top Set 2: 3 + 2
+      preencherBloco("Top Set 2", 1, "95", "3");
+      preencherBloco("Top Set 2", 2, "95", "2");
+      fireEvent.click(screen.getByText("Confirmar Top Set 2"));
       marcarEsforco();
 
       fireEvent.click(screen.getByText("Próximo"));
       pularParaUltimo(12);
       fireEvent.click(screen.getByText("Ver Resumo"));
-      expect(screen.getByText(/Cluster S1 — 3\+2\+2 = 7 reps · 100 kg.*\|.*Cluster S2 — 3\+2 = 5 reps · 95 kg/)).toBeInTheDocument();
+      expect(screen.getByText(/Top 1: cluster 3\+2\+2 = 7 reps · 100 kg.*Top 2: cluster 3\+2 = 5 reps · 95 kg/)).toBeInTheDocument();
       fireEvent.click(screen.getByText("Confirmar e Salvar Treino"));
 
       const logbook = carregarLogbookCompleto();
       const registro = logbook["Supino reto barra"]?.[0];
       expect(registro?.tecnica).toBe("RP");
-      expect(registro?.clusterSeries).toHaveLength(3);
-      expect(registro?.clusterSeries[0]).toEqual({ kg: 100, reps: 3 });
-      expect(registro?.clusterSeries2).toHaveLength(2);
-      expect(registro?.clusterSeries2[0]).toEqual({ kg: 95, reps: 3 });
+      expect(registro).toMatchObject({ topSetKg: 100, topSetReps: 7, backoffKg: 95, backoffReps: 5 });
+      expect(registro?.topSetBlocos).toEqual([{ kg: 100, reps: 3 }, { kg: 100, reps: 2 }, { kg: 100, reps: 2 }]);
+      expect(registro?.backoffBlocos).toEqual([{ kg: 95, reps: 3 }, { kg: 95, reps: 2 }]);
     });
   });
 

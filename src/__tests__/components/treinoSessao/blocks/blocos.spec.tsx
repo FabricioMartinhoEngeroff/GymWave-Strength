@@ -1,6 +1,7 @@
 /**
  * Blocos da sessão → components
- * Cada modo (Top Set, Back-off, Cluster, Deload) é um componente só de apresentação.
+ * Cada série (Top Set, Back-off, Deload) é um componente só de apresentação; cada uma pode
+ * estar em cluster (EF_02 seção 6), com os blocos no lugar de peso e reps.
  */
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
@@ -8,7 +9,6 @@ import { TopSetBlock } from "../../../../components/treinoSessao/blocks/TopSetBl
 import { TopSet2Block } from "../../../../components/treinoSessao/blocks/TopSet2Block";
 import { BackoffBlock } from "../../../../components/treinoSessao/blocks/BackoffBlock";
 import { SeriesExtrasBlock } from "../../../../components/treinoSessao/blocks/SeriesExtrasBlock";
-import { ClusterBlock } from "../../../../components/treinoSessao/blocks/ClusterBlock";
 import { DeloadBlock } from "../../../../components/treinoSessao/blocks/DeloadBlock";
 import { blocosVazios, emptyExerciseState, type ExerciseState } from "../../../../components/treinoSessao/domain/estadoExercicio";
 import type { ExercicioSessao } from "../../../../data/sessionExercises";
@@ -22,6 +22,13 @@ const estado = (over: Partial<ExerciseState> = {}): ExerciseState => ({ ...empty
 const escala = { escala: "RPE" as const, onTrocarEscala: vi.fn(), semEsforco: [] };
 const AVISO = /Marque o esforço desta série/;
 const digitar = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const SEM_BLOCOS = { top1: [], top2: [], extra: [], serie4: [] };
+/** Liga o cluster nas séries dadas, com os blocos. */
+const emCluster = (blocos: Partial<ExerciseState["blocos"]>): Partial<ExerciseState> => ({
+  cluster: { top1: false, top2: false, extra: false, serie4: false, ...Object.fromEntries(Object.keys(blocos).map((s) => [s, true])) },
+  blocos: { ...SEM_BLOCOS, ...blocos },
+});
+const controle = { onAlternarModo: vi.fn(), onConfirmar: vi.fn() };
 
 describe("Blocos da sessão", () => {
   it("TopSetBlock: editar peso remove a sugestão e confirmar chama o callback", () => {
@@ -54,62 +61,63 @@ describe("Blocos da sessão", () => {
     expect(onChange).toHaveBeenCalledWith({ serie4Reps: "4", serie4RepsSuggestion: false, extraKgWasUserEdited: true });
   });
 
-  it("ClusterBlock: edita o bloco da série ativa", () => {
+  it("Top Set 1 em cluster: edita o bloco no lugar de peso e reps", () => {
     const onChange = vi.fn();
-    render(<ClusterBlock {...escala} ex={EX} state={estado({ tecnica: "RP", clusterSeries: blocosVazios(2), clusterSeries2: blocosVazios(2) })} aviso={false}
-      onChange={onChange} onAbrirSerie={vi.fn()} onFinalizarSerie1={vi.fn()} onConfirmar={vi.fn()} />);
-    digitar(/Série 1 bloco 2 kg/, "80");
-    expect(onChange).toHaveBeenCalledWith({ clusterSeries: [{ kg: "", reps: "" }, { kg: "80", reps: "" }] });
+    render(<TopSetBlock {...escala} ex={EX} state={estado(emCluster({ top1: blocosVazios(2) }))} aviso={false}
+      onChange={onChange} onConfirmar={vi.fn()} onEditar={vi.fn()} cluster={controle} />);
+    expect(screen.queryByLabelText(/^Top Set 1 kg/)).toBeNull();
+    digitar(/Top Set 1 bloco 2 kg/, "80");
+    expect(onChange).toHaveBeenCalledWith({ blocos: { ...SEM_BLOCOS, top1: [{ kg: "", reps: "" }, { kg: "80", reps: "" }] } });
   });
 
-  describe("ClusterBlock dinâmico (RG16)", () => {
+  describe("blocos dinâmicos da série em cluster (RG16)", () => {
     const sug = (kg: string, reps = "") => ({ kg, reps, kgSugerido: true as const });
-    const cluster = (over: Partial<ExerciseState> = {}) => {
+    const cluster = (top1 = blocosVazios(3), over: Partial<ExerciseState> = {}) => {
       const onChange = vi.fn();
-      render(<ClusterBlock {...escala} ex={EX} state={estado({ tecnica: "RP", clusterSeries: blocosVazios(3), clusterSeries2: blocosVazios(3), ...over })} aviso={false}
-        onChange={onChange} onAbrirSerie={vi.fn()} onFinalizarSerie1={vi.fn()} onConfirmar={vi.fn()} />);
-      return onChange;
+      render(<TopSetBlock {...escala} ex={EX} state={estado({ ...emCluster({ top1 }), ...over })} aviso={false}
+        onChange={onChange} onConfirmar={vi.fn()} onEditar={vi.fn()} cluster={controle} />);
+      return (top1Novo: unknown) => expect(onChange).toHaveBeenCalledWith({ blocos: { ...SEM_BLOCOS, top1: top1Novo } });
     };
 
     it("+ bloco acrescenta um bloco vazio", () => {
-      const onChange = cluster();
+      const chamou = cluster();
       fireEvent.click(screen.getByRole("button", { name: "+ bloco" }));
-      expect(onChange).toHaveBeenCalledWith({ clusterSeries: blocosVazios(4) });
+      chamou(blocosVazios(4));
     });
 
     it("com 6 blocos o + bloco some", () => {
-      cluster({ clusterSeries: blocosVazios(6) });
+      cluster(blocosVazios(6));
       expect(screen.queryByRole("button", { name: "+ bloco" })).toBeNull();
     });
 
     it("× só nos blocos vazios e nunca no único bloco", () => {
-      const onChange = cluster({ clusterSeries: [{ kg: "16", reps: "3" }, { kg: "", reps: "" }, sug("16")] });
+      const chamou = cluster([{ kg: "16", reps: "3" }, { kg: "", reps: "" }, sug("16")]);
       expect(screen.queryByRole("button", { name: "Remover bloco 1" })).toBeNull();
       expect(screen.getByRole("button", { name: "Remover bloco 3" })).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Remover bloco 2" }));
-      expect(onChange).toHaveBeenCalledWith({ clusterSeries: [{ kg: "16", reps: "3" }, sug("16")] });
+      chamou([{ kg: "16", reps: "3" }, sug("16")]);
     });
 
     it("único bloco não tem ×", () => {
-      cluster({ clusterSeries: blocosVazios(1) });
+      cluster(blocosVazios(1));
       expect(screen.queryByRole("button", { name: /Remover bloco/ })).toBeNull();
     });
 
     it("peso do Bloco 1 vai como sugestão para os blocos seguintes", () => {
-      const onChange = cluster();
-      digitar(/Série 1 bloco 1 kg/, "16");
-      expect(onChange).toHaveBeenCalledWith({ clusterSeries: [{ kg: "16", reps: "" }, sug("16"), sug("16")] });
+      const chamou = cluster();
+      digitar(/Top Set 1 bloco 1 kg/, "16");
+      chamou([{ kg: "16", reps: "" }, sug("16"), sug("16")]);
     });
 
     it("peso sugerido aparece com o indicador azul", () => {
-      cluster({ clusterSeries: [{ kg: "16", reps: "3" }, sug("16"), { kg: "14", reps: "" }] });
-      expect(screen.getByLabelText(/Série 1 bloco 1 kg/)).not.toHaveAttribute("data-suggestion");
-      expect(screen.getByLabelText(/Série 1 bloco 2 kg/)).toHaveAttribute("data-suggestion", "true");
-      expect(screen.getByLabelText(/Série 1 bloco 3 kg/)).not.toHaveAttribute("data-suggestion");
+      cluster([{ kg: "16", reps: "3" }, sug("16"), { kg: "14", reps: "" }]);
+      expect(screen.getByLabelText(/Top Set 1 bloco 1 kg/)).not.toHaveAttribute("data-suggestion");
+      expect(screen.getByLabelText(/Top Set 1 bloco 2 kg/)).toHaveAttribute("data-suggestion", "true");
+      expect(screen.getByLabelText(/Top Set 1 bloco 3 kg/)).not.toHaveAttribute("data-suggestion");
     });
 
     it("mostra a leitura da série", () => {
-      cluster({ clusterSeries: [{ kg: "16", reps: "3" }, sug("16", "3"), sug("16", "3")] });
+      cluster([{ kg: "16", reps: "3" }, sug("16", "3"), sug("16", "3")]);
       expect(screen.getByTestId("leitura-cluster")).toHaveTextContent("3+3+3 = 9 reps · 16 kg · 144 kg·reps");
     });
 
@@ -118,24 +126,11 @@ describe("Blocos da sessão", () => {
       expect(screen.queryByTestId("leitura-cluster")).toBeNull();
     });
 
-    it("Série 2 mostra também o Geral", () => {
-      cluster({
-        clusterActiveSerie: 2,
-        clusterSeries: [{ kg: "16", reps: "3" }, { kg: "16", reps: "3" }, { kg: "16", reps: "3" }],
-        clusterSeries2: [{ kg: "16", reps: "3" }, { kg: "16", reps: "2" }, { kg: "16", reps: "2" }],
-      });
-      expect(screen.getByTestId("leitura-cluster")).toHaveTextContent("3+2+2 = 7 reps · 16 kg · 112 kg·reps · Geral: 256 kg·reps");
-    });
-
-    it("confirmado: leitura de cada série e os blocos", () => {
-      cluster({
-        tecnicaConfirmed: true, clusterRpe: 9, clusterRpe2: 9,
-        clusterSeries: [{ kg: "16", reps: "3" }, { kg: "", reps: "" }, { kg: "16", reps: "3" }],
-        clusterSeries2: [{ kg: "16", reps: "3" }, { kg: "16", reps: "2" }, { kg: "16", reps: "2" }],
-      });
-      expect(screen.getByText(/S1 · 3\+3 = 6 reps · 16 kg · 96 kg·reps/)).toBeInTheDocument();
-      expect(screen.getByText(/S2 · 3\+2\+2 = 7 reps · 16 kg · 112 kg·reps/)).toBeInTheDocument();
-      expect(screen.getAllByText(/B2: 16kg × /)).toHaveLength(2);
+    it("confirmado: blocos e leitura continuam na tela, com Editar Top Set 1", () => {
+      cluster([{ kg: "16", reps: "3" }, { kg: "", reps: "" }, { kg: "16", reps: "3" }], { topSetConfirmed: true, topSetRpe: 9 });
+      expect(screen.getByTestId("leitura-cluster")).toHaveTextContent("3+3 = 6 reps · 16 kg · 96 kg·reps");
+      expect(screen.getByLabelText(/Top Set 1 bloco 3 kg/)).toHaveValue(16);
+      expect(screen.getByText("Editar Top Set 1")).toBeInTheDocument();
     });
   });
 
@@ -193,7 +188,7 @@ describe("Blocos da sessão", () => {
 
   describe("aviso de esforço só na série que falta (RG27)", () => {
     const acoes = { aviso: false, onChange: vi.fn(), onConfirmar: vi.fn(), onEditar: vi.fn() };
-    const cluster = estado({ tecnica: "RP", tecnicaConfirmed: true, clusterSeries: [{ kg: "80", reps: "4" }], clusterSeries2: [{ kg: "80", reps: "3" }] });
+    const cluster = estado({ topSetConfirmed: true, backoffConfirmed: true, ...emCluster({ top1: [{ kg: "80", reps: "4" }], top2: [{ kg: "80", reps: "3" }] }) });
 
     it.each([
       ["Top Set 1", <TopSetBlock {...escala} {...acoes} ex={EX} state={estado()} semEsforco={["topSetRpe"]} />],
@@ -201,7 +196,7 @@ describe("Blocos da sessão", () => {
       ["Back-off", <BackoffBlock {...escala} ex={EX} state={estado()} onChange={vi.fn()} semEsforco={["extraRpe"]} />],
       ["Série 4, sem avisar a Série 3", <SeriesExtrasBlock {...escala} ex={EX} state={estado()} onChange={vi.fn()} semEsforco={["serie4Rpe"]} />],
       ["Deload", <DeloadBlock {...escala} {...acoes} ex={EX} state={estado({ isDeload: true })} semEsforco={["topSetRpe"]} />],
-      ["Cluster confirmado", <ClusterBlock {...escala} ex={EX} state={cluster} aviso={false} onChange={vi.fn()} onAbrirSerie={vi.fn()} onFinalizarSerie1={vi.fn()} onConfirmar={vi.fn()} semEsforco={["clusterRpe2"]} />],
+      ["Top Set 2 em cluster", <TopSet2Block {...escala} {...acoes} ex={EX} state={cluster} cluster={controle} semEsforco={["backoffRpe"]} />],
     ])("%s", (_n, bloco) => {
       render(bloco);
       expect(screen.getAllByText(AVISO)).toHaveLength(1);
@@ -212,13 +207,11 @@ describe("Blocos da sessão", () => {
       expect(screen.queryByText(AVISO)).toBeNull();
     });
 
-    it("Cluster confirmado: o campo fica na tela só para a série sem esforço e marca num toque", () => {
+    it("série em cluster: o esforço é o da própria série e marca num toque", () => {
       const onChange = vi.fn();
-      render(<ClusterBlock {...escala} ex={EX} state={{ ...cluster, clusterRpe: 9 }} aviso={false} onChange={onChange} onAbrirSerie={vi.fn()} onFinalizarSerie1={vi.fn()} onConfirmar={vi.fn()} />);
-      expect(screen.queryByLabelText(/Esforço Cluster Série 1/)).toBeNull();
-      expect(screen.getByLabelText(/Esforço Cluster Série 2/)).toBeInTheDocument();
+      render(<TopSet2Block {...escala} {...acoes} ex={EX} state={cluster} onChange={onChange} cluster={controle} />);
       fireEvent.click(screen.getByLabelText("RPE 10"));
-      expect(onChange).toHaveBeenCalledWith({ clusterRpe2: 10 });
+      expect(onChange).toHaveBeenCalledWith({ backoffRpe: 10 });
     });
   });
 });
