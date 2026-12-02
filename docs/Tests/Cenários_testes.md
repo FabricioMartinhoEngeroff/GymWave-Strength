@@ -1283,11 +1283,11 @@ As funcoes de data (`parseData`, `formatarData`) foram para `utils/datas.ts`. Os
 
 | # | Cenario | Resultado Esperado |
 |---|---------|-------------------|
-| 23 | Progressão com sessão em cluster | Losango azul vazado; ponto no peso do Bloco 1 da Série 1 |
+| 23 | Progressão com sessão em cluster | Losango roxo preenchido (`COR_CLUSTER`, EF_02 R24); ponto no peso do Bloco 1 da Série 1 |
 | 24 | Tooltip de Progressão (1 e 2 séries) | `Cluster 3+3+3 = 9 reps` / `Cluster S1 … = 9 reps` e `S2 … = 7 reps` |
 | 25 | Legenda de Progressão | "Cluster Set" só quando há sessão em cluster |
 | 26 | Média das 4 últimas e tendência | Sessão em cluster fica de fora (como o deload) |
-| 27 | Powerlifter com cluster | 1RM no Bloco 1; losango azul; tooltip `Cluster 3+3+3 = 9 reps` em vez de `Técnica: RP` |
+| 27 | Powerlifter com cluster | 1RM no Bloco 1; losango roxo preenchido; tooltip `Cluster 3+3+3 = 9 reps` em vez de `Técnica: RP` |
 | 28 | Powerlifter: cluster que bate PR | Marcador de PR prevalece; tooltip mantém a linha de cluster |
 | 29 | Volume Load com cluster | Barra âmbar; tooltip "Inclui Cluster Set"; legenda "Cluster Set" |
 

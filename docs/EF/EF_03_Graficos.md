@@ -32,8 +32,8 @@ Qualquer usuário autenticado com dados registrados possui acesso.
 - **RG10** – **Deload diferenciado:** sessões salvas em Deload (EF_02 RG15) aparecem marcadas nas duas visões.
   - **Progressão:** ponto **cinza vazado** (cinza do sistema, `#6b7280`, preenchimento translúcido), tooltip com **"⬇ Deload (1 série)"** em cinza e legenda cinza abaixo do gráfico quando houver algum. Cinza e não vermelho: o Deload é escolha do atleta, e vermelho fica só para erro (EF_02 RG29; decidido em 2026-12-01). O deload **não entra** na média das 4 últimas nem no chip de tendência, para não parecer perda de força.
   - **Volume Load:** período só com deload tem barra **cinza**; período misto mantém a cor normal (ou âmbar, RG7). Nos dois casos o tooltip indica "Inclui deload".
-- **RG10.1** – **Cluster Set diferenciado:** sessões com cluster (EF_02 RG16, `tecnica: "RP"`) aparecem marcadas nas duas visões, com o **azul do sistema** (sem cor nova). Na Progressão, o losango e a exclusão da média e da tendência valem **só quando o Top Set 1 foi em cluster**; cluster em outra série aparece só no tooltip (EF_02 seção 6, R4). No Volume Load, qualquer série em cluster marca o período.
-  - **Progressão:** o ponto usa o **peso do Bloco 1 da Série 1** e é um **losango azul vazado**. O tooltip mostra uma linha por série cluster com a **soma das reps**: `Cluster 3+3+3 = 9 reps` (com 2 séries: `Cluster S1 3+3+3 = 9 reps` e `S2 3+2+2 = 7 reps`; blocos vazios não aparecem). Abaixo do gráfico, a legenda **"◇ Cluster Set"**, como a do deload, quando houver algum.
+- **RG10.1** – **Cluster Set diferenciado:** sessões com cluster (EF_02 RG16, `tecnica: "RP"`) aparecem marcadas nas duas visões. Na Progressão, o marcador **roxo** (`COR_CLUSTER`, EF_02 seção 6, R24) e a exclusão da média e da tendência valem **só quando o Top Set 1 foi em cluster**; cluster em outra série aparece só no tooltip (EF_02 seção 6, R4). No Volume Load, qualquer série em cluster marca o período.
+  - **Progressão:** o ponto usa o **peso do Bloco 1 da Série 1** e é um **losango roxo preenchido** (`COR_CLUSTER` `#c084fc`, borda `#7c3aed`; antes, losango azul vazado), para não se confundir com a linha tracejada azul da tendência. O tooltip mostra uma linha por série cluster com a **soma das reps**: `Cluster 3+3+3 = 9 reps` (com 2 séries: `Cluster S1 3+3+3 = 9 reps` e `S2 3+2+2 = 7 reps`; blocos vazios não aparecem). Abaixo do gráfico, a legenda **"◆ Cluster Set"**, na mesma cor, como a do deload, quando houver algum. As linhas de cluster do tooltip também usam `COR_CLUSTER`.
   - A sessão em cluster **não entra** na média das 4 últimas nem no chip de tendência (igual ao deload, RG10): a troca de técnica não deve parecer ganho nem perda de força. O ponto continua na linha do Top Set.
   - Sessão que é cluster e deload ao mesmo tempo não existe (EF_02 RG3). Registro antigo com só a Série 1, ou com 4 a 6 blocos, é marcado do mesmo jeito.
   - **Volume Load:** ver RG7.
@@ -85,7 +85,7 @@ Ver **RG8**.
 - **Eixo Y:** Peso (kg) do Top Set.
 - **Dado agrupador:** Exercício selecionado.
 - **Tooltip:** Exibe data + ciclo + peso de cada série registrada + maior peso (Topset) + média das últimas 4 datas. Repetições só aparecem nas sessões em Cluster Set (`Cluster 3+3+3 = 9 reps`, RG10.1); `RegistroGraficoRaw` passa a levar os blocos de cada série cluster para isso.
-- **Marcadores:** ponto normal; deload = círculo cinza vazado (RG10); Cluster Set = losango azul vazado (RG10.1).
+- **Marcadores:** ponto normal; deload = círculo cinza vazado (RG10); Cluster Set = losango roxo preenchido (RG10.1).
 - **Legenda (abaixo do gráfico, só quando houver):** `○ Deload (1 série)` · `◇ Cluster Set`.
 
 ### 4.4 Visão "Volume Load"

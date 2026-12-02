@@ -4,6 +4,7 @@
  * chip de tendência e ações da toolbar (atualizar/excluir).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { COR_CLUSTER, COR_CLUSTER_BORDA } from "../../../components/graphic/coresCluster";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { noDialogo, renderComMensagens } from "../mensagens/helpers";
 import { ChartCard, PontoProgressao, TooltipProgressao } from "../../../components/graphic/ChartCard";
@@ -165,7 +166,10 @@ describe("ChartCard — components/graphic", () => {
 
     it("legenda Cluster Set só quando existe sessão em cluster", () => {
       const { unmount } = card([dia(1, 14), dia(8, 16, UMA)]);
-      expect(screen.getByTestId("chart-card-cluster")).toHaveTextContent("Cluster Set");
+      const legenda = screen.getByTestId("chart-card-cluster");
+      expect(legenda).toHaveTextContent("Cluster Set");
+      expect(legenda).toHaveStyle({ color: COR_CLUSTER });
+      expect(legenda.querySelector("polygon")).toHaveAttribute("fill", COR_CLUSTER);
       unmount();
       card([dia(1, 14), dia(8, 16)]);
       expect(screen.queryByTestId("chart-card-cluster")).toBeNull();
@@ -182,12 +186,14 @@ describe("ChartCard — components/graphic", () => {
       expect(serie.map((p) => p.cluster)).toEqual([[], UMA, []]);
     });
 
-    it("ponto em losango azul vazado; deload e normal continuam círculos", () => {
+    it("C41 (EF_02 R24) – ponto em losango roxo preenchido (COR_CLUSTER), diferente da tendência; deload e normal continuam círculos", () => {
       const ponto = (payload: object) => render(<svg><PontoProgressao cx={10} cy={10} raio={3} payload={payload as never} /></svg>);
       const { container, unmount } = ponto({ isDeload: false, cluster: UMA });
       const losango = container.querySelector("[data-testid='ponto-cluster']");
       expect(losango?.tagName).toBe("polygon");
-      expect(losango).toHaveAttribute("stroke", "#2962FF");
+      expect(losango).toHaveAttribute("fill", COR_CLUSTER);
+      expect(losango).toHaveAttribute("stroke", COR_CLUSTER_BORDA);
+      expect(COR_CLUSTER).not.toBe("#2962FF");
       unmount();
       expect(ponto({ isDeload: false, cluster: [] }).container.querySelector("[data-testid='ponto-cluster']")).toBeNull();
     });
@@ -195,7 +201,7 @@ describe("ChartCard — components/graphic", () => {
     it("tooltip mostra a soma das reps de cada série", () => {
       const base = { data: "08/06", dataFull: "08/06/2026", dataTs: 0, cicloId: "UA", pesos: [16, 16], topSet: 16, media4: 15, isDeload: false };
       const { unmount } = tooltip({ ...base, cluster: UMA });
-      expect(screen.getByText("Cluster 3+3+3 = 9 reps")).toBeInTheDocument();
+      expect(screen.getByText("Cluster 3+3+3 = 9 reps")).toHaveStyle({ color: COR_CLUSTER });
       unmount();
       tooltip({ ...base, cluster: ["Cluster S1 3+3+3 = 9 reps", "S2 3+2+2 = 7 reps"] });
       expect(screen.getByText("Cluster S1 3+3+3 = 9 reps")).toBeInTheDocument();

@@ -3,6 +3,7 @@
  * Testa calculo de 1RM Epley, linha de PR, card de estatisticas e layout responsivo.
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { COR_CLUSTER, COR_CLUSTER_BORDA } from "../../../components/graphic/coresCluster";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { PontoPowerlift, PowerliftingChart, TooltipPowerlift } from "../../../components/PowerliftChart";
 import type { RegistroExercicio } from "../../../types/TrainingData";
@@ -430,7 +431,10 @@ describe("PowerliftingChart — EF_07", () => {
     it("legenda Cluster Set só quando há sessão em cluster", () => {
       setLogbook([cluster()]);
       const { unmount } = render(<PowerliftingChart />);
-      expect(screen.getByTestId("legenda-cluster")).toHaveTextContent("Cluster Set");
+      const legenda = screen.getByTestId("legenda-cluster");
+      expect(legenda).toHaveTextContent("Cluster Set");
+      expect(legenda).toHaveStyle({ color: COR_CLUSTER });
+      expect(legenda.querySelector("polygon")).toHaveAttribute("fill", COR_CLUSTER);
       unmount();
       localStorage.clear(); // o 1º render já migrou o logbook para registros (RG19)
       setLogbook([makeRegistro({ exercicio: "Supino reto barra", topSetKg: 100, topSetReps: 7, data: "01/06/2026", dataTs: new Date(2026, 5, 1).getTime() })]);
@@ -440,7 +444,7 @@ describe("PowerliftingChart — EF_07", () => {
 
     it("tooltip: Cluster 3+3+3 = 9 reps no lugar de Técnica: RP; Ref continua o Bloco 1", () => {
       tooltip(PONTO);
-      expect(screen.getByText("Cluster 3+3+3 = 9 reps")).toBeInTheDocument();
+      expect(screen.getByText("Cluster 3+3+3 = 9 reps")).toHaveStyle({ color: COR_CLUSTER });
       expect(screen.queryByText(/Técnica: RP/)).toBeNull();
       expect(screen.getByText(/Ref: 100 kg × 3 reps/)).toBeInTheDocument();
     });
@@ -451,10 +455,13 @@ describe("PowerliftingChart — EF_07", () => {
       expect(screen.getByText("S2 3+2+2 = 7 reps")).toBeInTheDocument();
     });
 
-    it("ponto em losango azul vazado; PR prevalece", () => {
+    it("C42 (EF_02 R24) – ponto em losango roxo preenchido, a mesma constante da Progressão; PR prevalece", () => {
       const ponto = (payload: object) => render(<svg><PontoPowerlift cx={10} cy={10} payload={payload as never} /></svg>);
       const { container, unmount } = ponto(PONTO);
-      expect(container.querySelector("[data-testid='ponto-cluster']")?.tagName).toBe("polygon");
+      const losango = container.querySelector("[data-testid='ponto-cluster']");
+      expect(losango?.tagName).toBe("polygon");
+      expect(losango).toHaveAttribute("fill", COR_CLUSTER);
+      expect(losango).toHaveAttribute("stroke", COR_CLUSTER_BORDA);
       unmount();
       expect(ponto({ ...PONTO, isPr: true }).container.querySelector("[data-testid='ponto-cluster']")).toBeNull();
     });

@@ -1,10 +1,13 @@
 /**
- * Cluster por série — EF_02 seção 6 (Tarefa B, R1 a R22), cenários C1 a C38.
+ * Cluster por série — EF_02 seção 6 (Tarefa B, R1 a R24), cenários C1 a C42.
  * Exemplo: elevação lateral no cabo, plano de 3 válidas (Top Set 1, Top Set 2, Back-off).
  * Tarefa B.1: a técnica é escolhida só no card Técnicas; o chip Cluster Set vale para a série atual.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { screen, fireEvent, within, render } from "@testing-library/react";
+import { screen, fireEvent, within, render, renderHook } from "@testing-library/react";
+import { PontoProgressao, TooltipProgressao } from "../../../components/graphic/ChartCard";
+import { montarSeriePorData, type PontoGrafico } from "../../../components/graphic/serieProgressao";
+import { useDadosTreino } from "../../../hooks/useDadosTreino";
 import TreinoSessao from "../../../components/treinoSessao/TreinoSessao";
 import { AjudaTecnicas } from "../../../components/treinoSessao/blocks/AjudaTecnicas";
 import {
@@ -20,7 +23,7 @@ import type { ExercicioSessao } from "../../../data/sessionExercises";
 import type { RegistroExercicio } from "../../../types/TrainingData";
 import { leituraCluster, top1EmCluster } from "../../../utils/cluster";
 import { detectarRegressao } from "../../../utils/esforco";
-import { deRegistro, exportarCSV, type Registro, type Serie } from "../../../utils/registros";
+import { deRegistro, exportarCSV, paraRegistro, type Registro, type Serie } from "../../../utils/registros";
 import { volumeESeriesDoRegistro } from "../../../utils/seriesValidas";
 import { carregarLogbookCompleto, carregarRegistros, salvarRegistros } from "../../../utils/storage";
 import { dialogo, noDialogo, renderComMensagens } from "../mensagens/helpers";
@@ -34,6 +37,10 @@ const ID = "S1TER";
 const EX: ExercicioSessao = {
   nome: NOME, grupo: "Ombro", faixaTopSet: [6, 8], faixaBackoff: [8, 12], backoffPct: 0.9, seriesValidas: 3, cue: "",
 };
+
+/** Textos do balão das técnicas (EF_02 seção 6, R23; EF_09 §5.4). */
+const TEXTO_DELOAD = "Sessão mais leve para recuperar. Só o Top Set 1 conta (1 série válida). Não gera aviso de subir carga nem recorde e fica fora da média do gráfico.";
+const TEXTO_CLUSTER = "Uma série dividida em blocos curtos na mesma carga, ex.: 3+3+3 = 9 reps. Cada cluster conta 1 série válida, no lugar da série que ocupa: 2 clusters valem 2 séries (como Top Set 1 e Top Set 2), 3 clusters valem 3. O volume soma todos os blocos. No gráfico, o Top Set 1 em cluster vira marcador roxo e fica fora da média; cluster em outras séries aparece só no detalhe do ponto.";
 
 /** Sem verbo de ordem: o texto informa, nunca manda (RG29). */
 const ORDEM = /(?<!\p{L})(marque|use|faça|preencha|anote|suba|mantenha|evite|confirme|toque|clique|considere|registre|escolha|digite|tente|lembre)(?!\p{L})/iu;
@@ -461,28 +468,27 @@ describe("Cluster por série (EF_02 seção 6)", { timeout: 15_000 }, () => {
     }
   });
 
-  it("C25 – texto do Deload: o que é e o efeito real no app, sem verbo de ordem", () => {
+  it("C25 – texto do Deload: mais leve, só o Top Set 1 (1 série válida), sem aviso nem recorde, fora da média; sem verbo de ordem", () => {
     render(<AjudaTecnicas />);
     fireEvent.click(screen.getByRole("button", { name: "O que são as técnicas?" }));
     const texto = within(screen.getByRole("note")).getByRole("region", { name: "Deload" }).textContent ?? "";
     expect(texto).toMatch(/mais leve/);
-    expect(texto).toMatch(/Top Set 1/);
-    expect(texto).toMatch(/1 série válida/);
-    expect(texto).toMatch(/último treino normal/);
-    expect(texto).toMatch(/média e da tendência/);
+    expect(texto).toMatch(/Só o Top Set 1 conta \(1 série válida\)/);
+    expect(texto).toMatch(/aviso de subir carga nem recorde/);
+    expect(texto).toMatch(/fora da média do gráfico/);
     expect(texto).not.toMatch(ORDEM);
   });
 
-  it("C26 – texto do Cluster Set: blocos curtos na mesma carga, 3+3+3 = 9 reps, 1 válida, soma dos blocos, losango azul", () => {
+  it("C26 – texto do Cluster Set: blocos curtos na mesma carga, 3+3+3 = 9 reps, 1 válida por cluster, soma dos blocos, marcador roxo", () => {
     render(<AjudaTecnicas />);
     fireEvent.click(screen.getByRole("button", { name: "O que são as técnicas?" }));
     const texto = within(screen.getByRole("note")).getByRole("region", { name: "Cluster Set" }).textContent ?? "";
-    expect(texto).toMatch(/blocos curtos/);
-    expect(texto).toMatch(/mesma carga/);
+    expect(texto).toMatch(/blocos curtos na mesma carga/);
     expect(texto).toMatch(/3\+3\+3 = 9 reps/);
-    expect(texto).toMatch(/1 série válida/);
-    expect(texto).toMatch(/soma de todos os blocos/);
-    expect(texto).toMatch(/losango azul/);
+    expect(texto).toMatch(/Cada cluster conta 1 série válida/);
+    expect(texto).toMatch(/O volume soma todos os blocos/);
+    expect(texto).toMatch(/marcador roxo/);
+    expect(texto).not.toMatch(/losango azul/);
   });
 
   it("C27 – \"?\" das técnicas fecha com clique fora, Esc e X; o foco volta ao botão no Esc e no X", () => {
@@ -652,5 +658,44 @@ describe("Cluster por série (EF_02 seção 6)", { timeout: 15_000 }, () => {
     };
     expect(formato("Top Set 1")).toEqual({ trocar: "BUTTON", chips: 5 });
     expect(formato("Top Set 2")).toEqual(formato("Top Set 1"));
+  });
+
+  // ── Texto do balão e gráfico (R23) ─────────────────────────────────────────
+
+  it("C39 – \"?\" de Técnicas: textos de Deload e Cluster Set exatamente como na R23, com \"2 clusters valem 2 séries\", sem verbo de ordem", () => {
+    render(<AjudaTecnicas />);
+    fireEvent.click(screen.getByRole("button", { name: "O que são as técnicas?" }));
+    const balao = within(screen.getByRole("note"));
+    expect(balao.getByRole("region", { name: "Deload" }).textContent).toBe(`Deload${TEXTO_DELOAD}`);
+    expect(balao.getByRole("region", { name: "Cluster Set" }).textContent).toBe(`Cluster Set${TEXTO_CLUSTER}`);
+    expect(TEXTO_CLUSTER).toMatch(/2 clusters valem 2 séries/);
+    expect(screen.getByRole("note").textContent).not.toMatch(ORDEM);
+  });
+
+  it("C40 – TS1 direto 16×9 e TS2 em cluster 16 kg 3+2+2: ponto normal, na média e na tendência; tooltip \"Top Set 2 em cluster 3+2+2 = 7 reps\"", () => {
+    const diretoKg = (data: string, kg: number) =>
+      registro(base({ topSetKg: String(kg), topSetReps: "9", topSetRpe: 9, topSetConfirmed: true }), data);
+    const hoje = emCluster(
+      base({ topSetKg: "16", topSetReps: "9", topSetRpe: 9, topSetConfirmed: true, backoffConfirmed: true }),
+      "top2", [[16, 3], [16, 2], [16, 2]],
+    );
+    salvarRegistros([diretoKg("17/11/2026", 14), diretoKg("24/11/2026", 15), registro(hoje)].map(paraRegistro));
+
+    const { result } = renderHook(() => useDadosTreino());
+    const serie = montarSeriePorData(result.current[NOME] ?? [], [ID]);
+    const ponto = serie[serie.length - 1] as PontoGrafico;
+    expect(serie.map((p) => p.topSet)).toEqual([14, 15, 16]);
+    expect(ponto.cluster).toEqual([]);
+    expect(ponto.clusterOutras).toEqual(["Top Set 2 em cluster 3+2+2 = 7 reps"]);
+    expect(ponto.media4).toBe(15);
+
+    const marcador = render(<svg><PontoProgressao cx={10} cy={10} raio={3} payload={ponto} /></svg>);
+    expect(marcador.container.querySelector("[data-testid='ponto-cluster']")).toBeNull();
+    expect(marcador.container.querySelector("circle")).not.toBeNull();
+    marcador.unmount();
+
+    type PropsTooltip = Parameters<typeof TooltipProgressao>[0];
+    render(<TooltipProgressao {...({ active: true, payload: [{ payload: ponto }] } as unknown as PropsTooltip)} />);
+    expect(screen.getByText("Top Set 2 em cluster 3+2+2 = 7 reps")).toBeInTheDocument();
   });
 });

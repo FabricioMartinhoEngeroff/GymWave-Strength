@@ -34,17 +34,13 @@ import { rotuloEsforco } from "../../utils/esforco";
 import { getCutoffTs, TIME_INTERVAL_OPTIONS, type TimeInterval } from "../../utils/timeFilter";
 import { calcEpley, estimar1RM, extractReferenceBlock } from "../../utils/epleyCalc";
 import type { RegistroExercicio } from "../../types/TrainingData";
+import { COR_CLUSTER, COR_CLUSTER_BORDA, losango } from "../graphic/coresCluster";
 
 const GOLD = "#D4AF37";
 const BLUE = "#5470C6";
 const GREEN = "#16a34a";
 const RED = "#dc2626";
 const PURPLE = "#a78bfa";
-/** Azul do sistema: Cluster Set sem cor nova (RG10). */
-const AZUL_CLUSTER = "#2962FF";
-const AZUL_CLUSTER_TEXTO = "#93b4ff";
-
-const losango = (cx: number, cy: number, r: number) => `${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`;
 
 interface ChartPoint {
   ts: number;
@@ -125,7 +121,7 @@ export function TooltipPowerlift({ active, payload }: TooltipContentProps<ValueT
         </p>
       )}
       {[...p.cluster, ...(p.clusterOutras ?? [])].map((linha) => (
-        <p key={linha} style={{ color: AZUL_CLUSTER_TEXTO, fontWeight: 600 }}>{linha}</p>
+        <p key={linha} style={{ color: COR_CLUSTER, fontWeight: 600 }}>{linha}</p>
       ))}
       {p.isPr && <p style={{ color: GOLD, fontWeight: 700 }}>★ PR</p>}
       {p.isDeload && <p style={{ color: RED, fontWeight: 600 }}>⬇ Deload (1 série)</p>}
@@ -154,7 +150,7 @@ export function PontoPowerlift({ cx, cy, payload }: CustomDotProps) {
   if (payload.cluster.length > 0) {
     return (
       <polygon key={`cluster-dot-${payload.ts}`} data-testid="ponto-cluster" points={losango(cx, cy, 6)}
-        fill="rgba(41,98,255,0.15)" stroke={AZUL_CLUSTER} strokeWidth={1.5} />
+        fill={COR_CLUSTER} stroke={COR_CLUSTER_BORDA} strokeWidth={1.5} />
     );
   }
   return <circle key={`dot-${payload.ts}`} cx={cx} cy={cy} r={3} fill={BLUE} />;
@@ -450,10 +446,10 @@ export const PowerliftingChart: React.FC = () => {
               {filteredPoints.some((p) => p.cluster.length > 0) && (
                 <p
                   data-testid="legenda-cluster"
-                  style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, margin: "6px 0 0", fontSize: 12, color: AZUL_CLUSTER_TEXTO }}
+                  style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, margin: "6px 0 0", fontSize: 12, color: COR_CLUSTER }}
                 >
                   <svg width={12} height={12} aria-hidden>
-                    <polygon points={losango(6, 6, 5)} fill="rgba(41,98,255,0.15)" stroke={AZUL_CLUSTER} strokeWidth={1.5} />
+                    <polygon points={losango(6, 6, 5)} fill={COR_CLUSTER} stroke={COR_CLUSTER_BORDA} strokeWidth={1.5} />
                   </svg>
                   Cluster Set
                 </p>
