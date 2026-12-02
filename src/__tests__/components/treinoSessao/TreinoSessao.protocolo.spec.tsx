@@ -131,11 +131,11 @@ describe("TreinoSessao — protocolo com sessões próprias", () => {
     });
   });
 
-  it("cluster com 2 válidas (seu treino): o chip liga o Top Set 1 e o Top Set 2, com 3 blocos cada", () => {
+  it("cluster com 2 válidas (seu treino): o chip liga o Top Set 1, com 3 blocos", () => {
     render(<TreinoSessao />);
     fireEvent.click(screen.getByRole("button", { name: "Upper A" }));
     fireEvent.click(screen.getByText("Cluster Set"));
     expect(screen.getAllByLabelText(/Top Set 1 bloco \d+ kg/)).toHaveLength(3);
-    expect(screen.getByText("Confirmar e fazer outro cluster (Top Set 2)")).toBeInTheDocument();
+    expect(screen.getByText("Confirmar e fazer outro cluster")).toBeInTheDocument();
   });
 });

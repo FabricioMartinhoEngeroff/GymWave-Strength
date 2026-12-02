@@ -4,12 +4,13 @@
  */
 import { describe, it, expect } from "vitest";
 import {
-  ativarCluster,
+  alternarCluster,
   ativarDeload,
-  desativarCluster,
+  chipClusterAtivo,
   desativarDeload,
   emptyExerciseState,
   espelharPesos,
+  serieAtual,
   estadoInicial,
   exercicioConcluido,
   sanitizeExerciseState,
@@ -82,25 +83,45 @@ describe("estadoExercicio — domain", () => {
   });
 
   describe("troca de modo (RG15/RG16)", () => {
-    it("chip Cluster Set liga o cluster nas séries do plano, sai do Deload e abre os blocos do plano (R6)", () => {
-      const antes = estado({ seriesValidas: 3, topSetKg: "100", isDeload: true, topSetConfirmed: true });
-      const s = { ...antes, ...ativarCluster(antes, { ...EX, clusterBlocos: 6 }) };
-      expect(s).toMatchObject({ isDeload: false, topSetKg: "100", topSetConfirmed: false });
-      expect(s.cluster).toEqual({ top1: true, top2: true, extra: true, serie4: false });
+    it.each([
+      ["início do exercício", {}, "top1"],
+      ["Top Set 1 confirmado", { topSetConfirmed: true }, "top2"],
+      ["Top Set 1 e 2 confirmados", { topSetConfirmed: true, backoffConfirmed: true }, "extra"],
+      ["2 válidas, tudo confirmado: a última do plano", { seriesValidas: 2, topSetConfirmed: true, backoffConfirmed: true }, "top2"],
+      ["Top Set 2 confirmado e o 1 em edição", { backoffConfirmed: true }, "top1"],
+    ] as const)("série atual (R1): %s → %s", (_n, over, esperada) => {
+      expect(serieAtual(estado({ seriesValidas: 3, ...over }))).toBe(esperada);
+    });
+
+    it("chip Cluster Set liga só a série atual, sai do Deload e abre os blocos do plano (R1, R6)", () => {
+      const antes = estado({ seriesValidas: 3, topSetKg: "100", isDeload: true });
+      const s = { ...antes, ...alternarCluster(antes, { ...EX, clusterBlocos: 6 }, null) };
+      expect(s).toMatchObject({ isDeload: false, topSetKg: "100" });
+      expect(s.cluster).toEqual({ ...SEM_CLUSTER, top1: true });
       expect(s.blocos.top1).toHaveLength(6);
-      expect(s.blocos.extra).toHaveLength(6);
+      expect(chipClusterAtivo(s)).toBe(true);
     });
 
-    it("Cluster com 1 válida liga só o Top Set 1", () => {
-      expect(ativarCluster(estado({ seriesValidas: 1 }), EX).cluster).toEqual({ ...SEM_CLUSTER, top1: true });
+    it("com o Top Set 1 confirmado, o chip liga o Top Set 2 e não mexe no Top Set 1", () => {
+      const antes = estado({ seriesValidas: 3, ...TOP1 });
+      const p = alternarCluster(antes, EX, null);
+      expect(p.cluster).toEqual({ ...SEM_CLUSTER, top2: true });
+      expect(p).not.toHaveProperty("topSetConfirmed");
     });
 
-    it("desligar o cluster mantém o direto digitado; sem nada no direto, devolve o do logbook (R9, R10)", () => {
-      const s = estado({ seriesValidas: 3, ...emCluster({ top1: UM_BLOCO, top2: UM_BLOCO }), topSetKg: "90", topSetReps: "5" });
-      const p = desativarCluster(s, EX, ULTIMO);
-      expect(p.cluster).toEqual(SEM_CLUSTER);
-      expect(p).not.toHaveProperty("topSetKg");
+    it("chip marcado = série atual em cluster; outra série em cluster não marca", () => {
+      expect(chipClusterAtivo(estado({ seriesValidas: 3, ...emCluster({ top1: UM_BLOCO }) }))).toBe(true);
+      expect(chipClusterAtivo(estado({ seriesValidas: 3, topSetConfirmed: true, ...emCluster({ top1: UM_BLOCO }) }))).toBe(false);
+      expect(chipClusterAtivo(estado({ seriesValidas: 3, isDeload: true }))).toBe(false);
+    });
+
+    it("desligar o chip volta só a série atual ao direto; sem nada no direto, devolve o do logbook (R9, R10)", () => {
+      const s = estado({ seriesValidas: 3, ...emCluster({ top1: UM_BLOCO, top2: UM_BLOCO }), topSetConfirmed: true });
+      const p = alternarCluster(s, EX, ULTIMO);
+      expect(p.cluster).toEqual({ ...SEM_CLUSTER, top1: true });
       expect(p).toMatchObject({ backoffKg: "97.5", backoffReps: "6", backoffKgIsSuggestion: true });
+      const direto = estado({ seriesValidas: 3, ...emCluster({ top1: UM_BLOCO }), topSetKg: "90", topSetReps: "5" });
+      expect(alternarCluster(direto, EX, ULTIMO)).not.toHaveProperty("topSetKg");
     });
 
     it("Deload limpa o Top Set 2 e o cluster; desativar devolve o do logbook", () => {
@@ -139,8 +160,9 @@ describe("estadoExercicio — domain", () => {
 
   it("o RPE nunca vem do último treino e zera ao trocar de modo", () => {
     expect(estadoInicial(EX, { ...ULTIMO, topSetRpe: 9, backoffRpe: 10 })).toMatchObject({ topSetRpe: null, backoffRpe: null });
-    expect(ativarCluster(estado({ topSetRpe: 9 }), EX)).toMatchObject({ topSetRpe: null, backoffRpe: null });
-    expect(desativarCluster(estado({ topSetRpe: 9, ...emCluster({ top1: UM_BLOCO }) }), EX, ULTIMO)).toMatchObject({ topSetRpe: null });
+    expect(alternarCluster(estado({ topSetRpe: 9, backoffRpe: 8 }), EX, null)).toMatchObject({ topSetRpe: null });
+    expect(alternarCluster(estado({ topSetRpe: 9, backoffRpe: 8 }), EX, null)).not.toHaveProperty("backoffRpe");
+    expect(alternarCluster(estado({ topSetRpe: 9, ...emCluster({ top1: UM_BLOCO }) }), EX, ULTIMO)).toMatchObject({ topSetRpe: null });
     expect(ativarDeload(estado())).toMatchObject({ backoffRpe: null, topSetRpe: null });
   });
 
@@ -171,14 +193,13 @@ describe("estadoExercicio — domain", () => {
     const sug = (kg: string, reps = ""): BlocoCluster => ({ kg, reps, kgSugerido: true });
 
     it("sem clusterBlocos cada série começa com 3 blocos vazios", () => {
-      const p = ativarCluster(estado(), EX);
+      const p = alternarCluster(estado(), EX, null);
       expect(p.blocos?.top1).toEqual(blocosVazios(3));
-      expect(p.blocos?.top2).toHaveLength(3);
       expect(blocosVazios()).toHaveLength(3);
     });
 
     it.each([4, 6, 8])("com clusterBlocos %i começa com o número do plano", (n) => {
-      expect(ativarCluster(estado(), { ...EX, clusterBlocos: n }).blocos?.top1).toHaveLength(n);
+      expect(alternarCluster(estado(), { ...EX, clusterBlocos: n }, null).blocos?.top1).toHaveLength(n);
     });
 
     describe("+ bloco", () => {

@@ -201,9 +201,25 @@ export function algumCluster(state: ExerciseState): boolean {
   return seriesDoPlano(state).some((s) => state.cluster[s]);
 }
 
-/** O chip Cluster Set fica marcado quando todas as séries do plano estão em cluster (R6). */
+/** A série já confirmada (só o Top Set 1 e o Top Set 2 confirmam; as outras contam quando preenchidas). */
+function serieConfirmada(state: ExerciseState, serie: SerieId): boolean {
+  if (serie === "top1") return state.topSetConfirmed;
+  if (serie === "top2") return state.backoffConfirmed;
+  return false;
+}
+
+/**
+ * Série atual (EF_02 seção 6, R1): a primeira série do plano ainda não confirmada; com todas
+ * confirmadas, a última. É a série que o chip Cluster Set liga ou desliga.
+ */
+export function serieAtual(state: ExerciseState): SerieId {
+  const plano = seriesDoPlano({ ...state, isDeload: false });
+  return plano.find((s) => !serieConfirmada(state, s)) ?? plano[plano.length - 1] ?? "top1";
+}
+
+/** O chip Cluster Set fica marcado quando a série atual está em cluster (R1). */
 export function chipClusterAtivo(state: ExerciseState): boolean {
-  return !state.isDeload && seriesDoPlano(state).every((s) => state.cluster[s]);
+  return !state.isDeload && state.cluster[serieAtual(state)];
 }
 
 // ─── Sugestão do último treino ────────────────────────────────────────────────
@@ -395,19 +411,13 @@ function desligar(state: ExerciseState, ex: ExercicioSessao, series: SerieId[], 
   return { ...patch, cluster };
 }
 
-/** Seletor de modo da série (R1, R9, R12): troca só ela e limpa só o esforço dela. */
-export function alternarModoSerie(state: ExerciseState, ex: ExercicioSessao, serie: SerieId, ultimo: RegistroExercicio | null): PatchExercicio {
-  return state.cluster[serie] ? desligar(state, ex, [serie], ultimo) : ligar(state, ex, [serie]);
-}
-
-/** Chip Cluster Set (R6): liga o cluster em todas as séries do plano. */
-export function ativarCluster(state: ExerciseState, ex: ExercicioSessao): PatchExercicio {
-  return ligar({ ...state, isDeload: false }, ex, seriesDoPlano({ ...state, isDeload: false }));
-}
-
-/** Chip Cluster Set desmarcado: todas as séries voltam ao direto. */
-export function desativarCluster(state: ExerciseState, ex: ExercicioSessao, ultimo: RegistroExercicio | null): PatchExercicio {
-  return desligar(state, ex, SERIES.filter((s) => state.cluster[s]), ultimo);
+/**
+ * Chip Cluster Set (R1, R6): troca o modo só da série atual (e sai do Deload ao ligar).
+ * Nada digitado se perde (R9); o esforço é limpo só nela (R12).
+ */
+export function alternarCluster(state: ExerciseState, ex: ExercicioSessao, ultimo: RegistroExercicio | null): PatchExercicio {
+  const serie = serieAtual(state);
+  return chipClusterAtivo(state) ? desligar(state, ex, [serie], ultimo) : ligar(state, ex, [serie]);
 }
 
 /**

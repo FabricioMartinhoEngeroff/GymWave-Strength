@@ -11,9 +11,8 @@ export interface EscalaProps {
 /** Para onde vai a próxima série ao confirmar uma série em cluster (R18). */
 export type DestinoCluster = "cluster" | "direto";
 
-/** Seletor de modo e confirmação das séries em cluster (EF_02 seção 6). Sem ele, a série fica só direta. */
+/** Confirmação das séries em cluster (EF_02 seção 6, R18). O modo é escolhido no card Técnicas (R1). */
 export interface ControleCluster {
-  onAlternarModo: (serie: SerieId) => void;
   onConfirmar: (serie: SerieId, destino?: DestinoCluster) => void;
 }
 

@@ -28,7 +28,7 @@ const emCluster = (blocos: Partial<ExerciseState["blocos"]>): Partial<ExerciseSt
   cluster: { top1: false, top2: false, extra: false, serie4: false, ...Object.fromEntries(Object.keys(blocos).map((s) => [s, true])) },
   blocos: { ...SEM_BLOCOS, ...blocos },
 });
-const controle = { onAlternarModo: vi.fn(), onConfirmar: vi.fn() };
+const controle = { onConfirmar: vi.fn() };
 
 describe("Blocos da sessão", () => {
   it("TopSetBlock: editar peso remove a sugestão e confirmar chama o callback", () => {
@@ -90,17 +90,17 @@ describe("Blocos da sessão", () => {
       expect(screen.queryByRole("button", { name: "+ bloco" })).toBeNull();
     });
 
-    it("× só nos blocos vazios e nunca no único bloco", () => {
+    it("× Excluir bloco só nos blocos vazios e nunca no único bloco", () => {
       const chamou = cluster([{ kg: "16", reps: "3" }, { kg: "", reps: "" }, sug("16")]);
-      expect(screen.queryByRole("button", { name: "Remover bloco 1" })).toBeNull();
-      expect(screen.getByRole("button", { name: "Remover bloco 3" })).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "Remover bloco 2" }));
+      expect(screen.queryByRole("button", { name: "Excluir bloco 1" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Excluir bloco 3" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Excluir bloco 2" }));
       chamou([{ kg: "16", reps: "3" }, sug("16")]);
     });
 
-    it("único bloco não tem ×", () => {
+    it("único bloco não tem × Excluir bloco", () => {
       cluster(blocosVazios(1));
-      expect(screen.queryByRole("button", { name: /Remover bloco/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: /Excluir bloco/ })).toBeNull();
     });
 
     it("peso do Bloco 1 vai como sugestão para os blocos seguintes", () => {

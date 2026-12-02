@@ -152,7 +152,7 @@ describe("TreinoSessao — RPE/RIR por série", () => {
     fireEvent.change(screen.getByLabelText(/Top Set 1 bloco 1 kg/), { target: { value: "100" } });
     fireEvent.change(screen.getByLabelText(/Top Set 1 bloco 1 reps/), { target: { value: "4" } });
     marcar("Top Set 1", "RPE 9");
-    fireEvent.click(screen.getByText("Confirmar e fazer outro cluster (Top Set 2)"));
+    fireEvent.click(screen.getByText("Confirmar e fazer outro cluster"));
     expect(grupo("Top Set 2")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Top Set 2 bloco 1 kg/), { target: { value: "100" } });
     fireEvent.change(screen.getByLabelText(/Top Set 2 bloco 1 reps/), { target: { value: "3" } });

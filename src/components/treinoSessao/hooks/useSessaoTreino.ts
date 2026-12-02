@@ -23,16 +23,14 @@ import { mensagens } from "../../mensagens/mensagens";
 import { conquistasDoTreino } from "../domain/conquistas";
 import {
   abrirProximaSerie,
-  alternarModoSerie,
-  ativarCluster,
+  alternarCluster as alternarClusterDaSerieAtual,
   ativarDeload,
-  chipClusterAtivo,
-  desativarCluster,
   desativarDeload,
   emptyExerciseState,
   espelharPesos,
   estadoInicial,
   exercicioConcluido,
+  serieAtual,
   serieClusterTemBloco,
   serieValida,
   seriesExtrasDoTopSet,
@@ -260,19 +258,12 @@ export function useSessaoTreino(onUnsavedChanges?: (has: boolean) => void) {
     atualizar({ ...confirma, ...(destino && abrirProximaSerie(confirmado, currentEx, serie, destino, referencia)) });
   }
 
-  /** Seletor "Direto | Cluster" de uma série (R1, R9, R12). */
-  function alternarModo(serie: SerieId) {
-    if (!currentEx) return;
-    const aviso = avisoDa(serie);
-    if (aviso) avisar(aviso, false);
-    atualizar(alternarModoSerie(state, currentEx, serie, referencia));
-  }
-
-  /** Chip Cluster Set: atalho que liga (ou desliga) o cluster em todas as séries do plano (R6). */
+  /** Chip Cluster Set: liga ou desliga o cluster na série atual (R1, R9, R12). */
   function alternarCluster() {
     if (!currentEx) return;
-    setAvisos((prev) => ({ ...prev, topSet: false, backoff: false }));
-    atualizar(chipClusterAtivo(state) ? desativarCluster(state, currentEx, referencia) : ativarCluster(state, currentEx));
+    const aviso = avisoDa(serieAtual(state));
+    if (aviso) avisar(aviso, false);
+    atualizar(alternarClusterDaSerieAtual(state, currentEx, referencia));
   }
 
   function alternarDeload() {
@@ -421,7 +412,7 @@ export function useSessaoTreino(onUnsavedChanges?: (has: boolean) => void) {
     concluido: (nome: string) => exercicioConcluido(states[nome]),
     // edição
     atualizar, editarTopSet, editarTopSet2,
-    confirmTopSet, confirmBackoff, confirmarCluster, alternarModo, alternarCluster, alternarDeload,
+    confirmTopSet, confirmBackoff, confirmarCluster, alternarCluster, alternarDeload,
     // navegação
     irPara, nextExercise, prevExercise, skipExercise, avancar,
     mostrarRevisao, abrirRevisao, fecharRevisao, editarDaRevisao,

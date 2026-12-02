@@ -30,7 +30,7 @@ export function ExercicioCard({ treino, ex }: { treino: SessaoTreino; ex: Exerci
   const escala = { escala: treino.escala, onTrocarEscala: treino.alternarEscala };
   const rpeAlvo = rpeAlvoDoExercicio(ex);
   // Cada série pode ser direta ou cluster (EF_02 seção 6); no Deload, só o Top Set 1 direto.
-  const cluster = state.isDeload ? undefined : { onAlternarModo: treino.alternarModo, onConfirmar: treino.confirmarCluster };
+  const cluster = state.isDeload ? undefined : { onConfirmar: treino.confirmarCluster };
   const bloco = { ...escala, ex, state, onChange: atualizar, semEsforco: treino.semEsforco, cluster };
   const topSet = {
     ...bloco,
@@ -79,7 +79,7 @@ export function ExercicioCard({ treino, ex }: { treino: SessaoTreino; ex: Exerci
         escala={treino.escala}
       />
 
-      {/* Chips sempre visíveis. Cluster Set é atalho: liga o cluster em todas as séries (R6). */}
+      {/* Único lugar de escolher a técnica (R1): o Cluster Set vale para a série atual. */}
       <TecnicaCard style={{ background: "#fafafa" }}>
         <LinhaComAjuda style={{ marginBottom: 6 }}>
           <TecnicaLabel style={{ margin: 0 }}>Técnicas</TecnicaLabel>

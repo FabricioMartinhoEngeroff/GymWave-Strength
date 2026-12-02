@@ -1,7 +1,7 @@
 // Textos dos balões de ajuda das técnicas (EF_09 §5.4). Neutros: informam, nunca mandam.
-// O texto do Cluster Set é um só, usado no [ajuda_cluster] e no [ajuda_tecnicas] (R21).
+// O texto do Cluster Set ([ajuda_cluster]) é um só e aparece só dentro do [ajuda_tecnicas] (R15, R21).
 
-/** [ajuda_cluster] */
+/** [ajuda_cluster]: o trecho do Cluster Set no balão das técnicas. */
 export function TextoCluster() {
   return (
     <>

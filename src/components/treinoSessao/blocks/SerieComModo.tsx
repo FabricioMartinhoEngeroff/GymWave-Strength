@@ -1,5 +1,5 @@
 import { MAX_BLOCOS_CLUSTER, leituraCluster } from "../../../utils/cluster";
-import { AvisoInline, GhostBtn, Label, LinhaComAjuda, ModoBtn, ModoGrupo, PrimaryBtn, TextoApoio } from "../TreinoSessao.styles";
+import { AvisoInline, GhostBtn, Label, PrimaryBtn, TextoApoio } from "../TreinoSessao.styles";
 import {
   adicionarBloco,
   blocoSemReps,
@@ -13,33 +13,12 @@ import {
   type ExerciseState,
   type SerieId,
 } from "../domain/estadoExercicio";
-import { AjudaCluster } from "./AjudaCluster";
 import { EsforcoInput } from "./EsforcoInput";
 import { SerieInputs } from "./SerieInputs";
 import type { BlocoProps, DestinoCluster } from "./tipos";
 
 // Cluster por série (EF_02 seção 6): cada série pode ser direta ou cluster, em qualquer combinação.
-
-/** Seletor "Direto | Cluster" da série, com o "?" do Cluster Set (R1, R15). */
-function ModoSerie({ nome, emCluster, onAlternar }: { nome: string; emCluster: boolean; onAlternar: () => void }) {
-  return (
-    <ModoGrupo role="group" aria-label={`Modo ${nome}`}>
-      <ModoBtn type="button" $ativo={!emCluster} aria-pressed={!emCluster} onClick={emCluster ? onAlternar : undefined}>
-        Direto
-      </ModoBtn>
-      <ModoBtn type="button" $ativo={emCluster} aria-pressed={emCluster} onClick={emCluster ? undefined : onAlternar}>
-        Cluster
-      </ModoBtn>
-      <AjudaCluster />
-    </ModoGrupo>
-  );
-}
-
-/** × de excluir bloco: sempre visível, junto do bloco, 40×40 e neutro (R17). */
-const REMOVER = {
-  minWidth: 40, minHeight: 40, padding: 0, border: "1px solid #e5e7eb", borderRadius: 8,
-  background: "#ffffff", color: "#6b7280", fontSize: 18, lineHeight: 1, cursor: "pointer", flexShrink: 0,
-} as const;
+// A técnica é escolhida só no card Técnicas (R1); a série não tem seletor de modo nem "?" (R15).
 
 interface BlocosProps {
   nome: string;
@@ -56,23 +35,29 @@ function BlocosCluster({ nome, exercicio, blocos, onChange, aviso }: BlocosProps
   return (
     <div role="group" aria-label={`Blocos ${nome}`}>
       {blocos.map((bloco, i) => (
-        <div key={i} style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={{ fontSize: 11, fontWeight: 600, color: "#374151", margin: "8px 0 4px" }}>Bloco {i + 1}</p>
-            <SerieInputs
-              titulo={`${nome} bloco ${i + 1}`}
-              exercicio={exercicio}
-              kg={bloco.kg}
-              reps={bloco.reps}
-              sugestao={bloco.kgSugerido === true}
-              onKg={(kg) => onChange(editarBloco(blocos, i, { kg }))}
-              onReps={(reps) => onChange(editarBloco(blocos, i, { reps }))}
-            />
-          </div>
+        <div key={i} style={{ marginTop: 8 }}>
+          {/* Uma linha por bloco, com os mesmos campos da série direta (R17). */}
+          <SerieInputs
+            rotulo={`Bloco ${i + 1}`}
+            titulo={`${nome} bloco ${i + 1}`}
+            exercicio={exercicio}
+            kg={bloco.kg}
+            reps={bloco.reps}
+            sugestao={bloco.kgSugerido === true}
+            onKg={(kg) => onChange(editarBloco(blocos, i, { kg }))}
+            onReps={(reps) => onChange(editarBloco(blocos, i, { reps }))}
+          />
+          {/* Abaixo dos campos, nunca sobre eles; mesmo botão do "+ bloco", neutro (R17). */}
           {podeRemoverBloco(blocos, i) && (
-            <button type="button" aria-label={`Remover bloco ${i + 1}`} onClick={() => onChange(removerBloco(blocos, i))} style={REMOVER}>
-              ×
-            </button>
+            <GhostBtn
+              type="button"
+              $compacto
+              aria-label={`Excluir bloco ${i + 1}`}
+              onClick={() => onChange(removerBloco(blocos, i))}
+              style={{ marginTop: 6 }}
+            >
+              × Excluir bloco
+            </GhostBtn>
           )}
         </div>
       ))}
@@ -93,8 +78,8 @@ function BlocosCluster({ nome, exercicio, blocos, onChange, aviso }: BlocosProps
 }
 
 /**
- * Confirmação da série em cluster (R18): com uma próxima série no plano, duas saídas lado a
- * lado ([confirmar_outro_cluster] e [confirmar_ir_direto]); na última, o botão normal.
+ * Confirmação da série em cluster (R18): com uma próxima série no plano, duas saídas empilhadas
+ * ([confirmar_outro_cluster] e [confirmar_ir_direto], EF_09 §5.5); na última, o botão normal.
  */
 export function ConfirmarCluster({ state, serie, onConfirmar }: { state: ExerciseState; serie: SerieId; onConfirmar: (destino?: DestinoCluster) => void }) {
   const proxima = proximaSerie(state, serie);
@@ -108,12 +93,12 @@ export function ConfirmarCluster({ state, serie, onConfirmar }: { state: Exercis
   }
   const destino = nomeDaSerie(proxima, state.seriesValidas);
   return (
-    <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-      <PrimaryBtn type="button" onClick={() => onConfirmar("cluster")} style={{ flex: 1 }}>
-        Confirmar e fazer outro cluster ({destino})
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
+      <PrimaryBtn type="button" onClick={() => onConfirmar("cluster")}>
+        Confirmar e fazer outro cluster
       </PrimaryBtn>
-      <PrimaryBtn type="button" onClick={() => onConfirmar("direto")} style={{ flex: 1 }}>
-        Confirmar e ir para {destino} (direto)
+      <PrimaryBtn type="button" onClick={() => onConfirmar("direto")}>
+        {`Confirmar cluster e voltar para ${destino} (sem técnica)`}
       </PrimaryBtn>
     </div>
   );
@@ -134,17 +119,14 @@ interface SerieComModoProps extends BlocoProps {
   avisoCluster?: boolean;
 }
 
-/** Cabeçalho com o seletor de modo, campos do modo ativo e o esforço da série (um por série, RG20). */
-export function SerieComModo({ serie, rotulo, direto, avisoCluster = false, ex, state, onChange, escala, onTrocarEscala, semEsforco, cluster }: SerieComModoProps) {
+/** Nome da série, campos do modo ativo e o esforço da série (um por série, nos dois modos: RG20, R22). */
+export function SerieComModo({ serie, rotulo, direto, avisoCluster = false, ex, state, onChange, escala, onTrocarEscala, semEsforco }: SerieComModoProps) {
   const nome = nomeDaSerie(serie, state.seriesValidas);
   const emCluster = state.cluster[serie];
   const { kg, reps, rpe } = CAMPOS[serie];
   return (
     <>
-      <LinhaComAjuda>
-        <Label style={{ margin: 0 }}>{rotulo ?? nome}</Label>
-        {cluster && <ModoSerie nome={nome} emCluster={emCluster} onAlternar={() => cluster.onAlternarModo(serie)} />}
-      </LinhaComAjuda>
+      <Label>{rotulo ?? nome}</Label>
       {emCluster ? (
         <BlocosCluster
           nome={nome}

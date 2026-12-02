@@ -3,7 +3,7 @@ import { CircleHelp, X } from "lucide-react";
 import { AjudaBalao, AjudaBtn, AjudaFecharBtn, AjudaTitulo } from "../TreinoSessao.styles";
 
 interface BalaoAjudaProps {
-  /** Nome acessível do "?" (ex.: "O que é Cluster Set?"). */
+  /** Nome acessível do "?" (ex.: "O que são as técnicas?"). */
   rotulo: string;
   titulo: string;
   children: ReactNode;

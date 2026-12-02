@@ -1,15 +1,15 @@
 /**
- * Cluster por série — EF_02 seção 6 (Tarefa B, R1 a R21), cenários C1 a C30.
+ * Cluster por série — EF_02 seção 6 (Tarefa B, R1 a R22), cenários C1 a C38.
  * Exemplo: elevação lateral no cabo, plano de 3 válidas (Top Set 1, Top Set 2, Back-off).
+ * Tarefa B.1: a técnica é escolhida só no card Técnicas; o chip Cluster Set vale para a série atual.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { screen, fireEvent, within, render } from "@testing-library/react";
 import TreinoSessao from "../../../components/treinoSessao/TreinoSessao";
-import { AjudaCluster } from "../../../components/treinoSessao/blocks/AjudaCluster";
 import { AjudaTecnicas } from "../../../components/treinoSessao/blocks/AjudaTecnicas";
 import {
-  alternarModoSerie,
-  ativarCluster,
+  alternarCluster,
+  chipClusterAtivo,
   estadoInicial,
   type BlocoCluster,
   type ExerciseState,
@@ -81,10 +81,11 @@ function abrir() {
   return r;
 }
 
-const modo = (serie: string) => within(screen.getByRole("group", { name: `Modo ${serie}` }));
-const ligarCluster = (serie: string) => fireEvent.click(modo(serie).getByRole("button", { name: "Cluster" }));
-const ligarDireto = (serie: string) => fireEvent.click(modo(serie).getByRole("button", { name: "Direto" }));
+/** Chip Cluster Set do card Técnicas: vale para a série atual (R1). */
+const chip = () => screen.getByRole("button", { name: "Cluster Set" });
+const alternarChip = () => fireEvent.click(chip());
 const blocos = (serie: string) => within(screen.getByRole("group", { name: `Blocos ${serie}` }));
+const emClusterNaTela = (serie: string) => screen.queryByRole("group", { name: `Blocos ${serie}` }) !== null;
 const kgBloco = (serie: string, n: number) => screen.getByLabelText(`${serie} bloco ${n} kg ${NOME}`) as HTMLInputElement;
 const repsBloco = (serie: string, n: number) => screen.getByLabelText(`${serie} bloco ${n} reps ${NOME}`) as HTMLInputElement;
 const campo = (rotulo: string) => screen.getByLabelText(`${rotulo} ${NOME}`) as HTMLInputElement;
@@ -97,6 +98,10 @@ function preencherBlocos(serie: string, kg: string, reps: number[]) {
 
 const esforco = (serie: string) => within(screen.getByLabelText(`Esforço ${serie} ${NOME}`));
 const clicar = (nome: string) => fireEvent.click(screen.getByRole("button", { name: nome }));
+/** Componente de estilo (classe `sc-…` do styled-components) de um elemento. */
+const componente = (el: Element) => [...el.classList].find((c) => c.startsWith("sc-"));
+const OUTRO_CLUSTER = "Confirmar e fazer outro cluster";
+const voltarDireto = (serie: string) => `Confirmar cluster e voltar para ${serie} (sem técnica)`;
 
 function salvar() {
   marcarEsforco();
@@ -179,7 +184,7 @@ describe("Cluster por série (EF_02 seção 6)", { timeout: 15_000 }, () => {
   it("C6 – \"+ bloco\" no TS1 em cluster: 3+3+3+2 = 11 reps", () => {
     plano();
     abrir();
-    ligarCluster("Top Set 1");
+    alternarChip();
     fireEvent.click(blocos("Top Set 1").getByRole("button", { name: "+ bloco" }));
     preencherBlocos("Top Set 1", "16", [3, 3, 3, 2]);
     expect(blocos("Top Set 1").getByTestId("leitura-cluster")).toHaveTextContent(/^3\+3\+3\+2 = 11 reps · 16 kg/);
@@ -188,7 +193,7 @@ describe("Cluster por série (EF_02 seção 6)", { timeout: 15_000 }, () => {
   it("C7 – 16 kg no Bloco 1 vira sugestão azul nos outros; 14 kg no Bloco 2 deixa de acompanhar o Bloco 1", () => {
     plano();
     abrir();
-    ligarCluster("Top Set 1");
+    alternarChip();
     digitar(kgBloco("Top Set 1", 1), "16");
     for (const n of [2, 3]) {
       expect(kgBloco("Top Set 1", n)).toHaveValue(16);
@@ -206,13 +211,13 @@ describe("Cluster por série (EF_02 seção 6)", { timeout: 15_000 }, () => {
     historico();
     plano();
     abrir();
-    ligarCluster("Top Set 1");
+    alternarChip();
     preencherBlocos("Top Set 1", "16", [3, 3, 3]);
-    ligarDireto("Top Set 1");
+    alternarChip();
     expect(campo("Top Set 1 kg")).toHaveValue(16);
     expect(campo("Top Set 1 kg")).toHaveAttribute("data-suggestion", "true");
     expect(campo("Top Set 1 reps")).toHaveValue(8);
-    ligarCluster("Top Set 1");
+    alternarChip();
     expect([1, 2, 3].map((n) => repsBloco("Top Set 1", n).value)).toEqual(["3", "3", "3"]);
     expect(kgBloco("Top Set 1", 1)).toHaveValue(16);
   });
@@ -222,8 +227,8 @@ describe("Cluster por série (EF_02 seção 6)", { timeout: 15_000 }, () => {
     plano();
     abrir();
     clicar("Confirmar Top Set 1");
-    ligarCluster("Top Set 2");
-    ligarDireto("Top Set 2");
+    alternarChip();
+    alternarChip();
     expect(campo("Top Set 2 kg")).toHaveAttribute("data-suggestion", "true");
     salvar();
     expect(seriesSalvas().map((s) => s.tipo)).toContain("top1");
@@ -236,7 +241,7 @@ describe("Cluster por série (EF_02 seção 6)", { timeout: 15_000 }, () => {
     digitar(campo("Top Set 1 kg"), "16");
     digitar(campo("Top Set 1 reps"), "9");
     clicar("Confirmar Top Set 1");
-    ligarCluster("Top Set 2");
+    alternarChip();
     digitar(kgBloco("Top Set 2", 1), "16");
     expect(blocos("Top Set 2").getByText(/sem reps/i)).toBeInTheDocument();
     expect(screen.getAllByText(/sem reps/i)).toHaveLength(1);
@@ -249,12 +254,12 @@ describe("Cluster por série (EF_02 seção 6)", { timeout: 15_000 }, () => {
   it("C11 – trocar o modo do TS2 limpa só o esforço dele; o do TS1 em cluster fica", () => {
     plano();
     abrir();
-    ligarCluster("Top Set 1");
+    alternarChip();
     preencherBlocos("Top Set 1", "16", [3, 3, 3]);
     fireEvent.click(esforco("Top Set 1").getByLabelText("RPE 8"));
-    clicar("Confirmar e ir para Top Set 2 (direto)");
+    clicar(voltarDireto("Top Set 2"));
     fireEvent.click(esforco("Top Set 2").getByLabelText("RPE 9"));
-    ligarCluster("Top Set 2");
+    alternarChip();
     expect(esforco("Top Set 1").getByLabelText("RPE 8")).toHaveAttribute("aria-pressed", "true");
     expect(esforco("Top Set 2").getByLabelText("RPE 9")).toHaveAttribute("aria-pressed", "false");
   });
@@ -262,9 +267,9 @@ describe("Cluster por série (EF_02 seção 6)", { timeout: 15_000 }, () => {
   it("C12 – TS1 em cluster com 20 kg no Bloco 1, sem histórico: TS2 não copia os 20 kg; Back-off sugere 18 kg", () => {
     plano();
     abrir();
-    ligarCluster("Top Set 1");
+    alternarChip();
     preencherBlocos("Top Set 1", "20", [3]);
-    clicar("Confirmar e ir para Top Set 2 (direto)");
+    clicar(voltarDireto("Top Set 2"));
     expect(campo("Top Set 2 kg")).toHaveValue(null);
     expect(campo("Back-off kg")).toHaveValue(18);
     expect(campo("Back-off kg")).toHaveAttribute("data-suggestion", "true");
@@ -273,24 +278,25 @@ describe("Cluster por série (EF_02 seção 6)", { timeout: 15_000 }, () => {
   it("C13 – TS1 em cluster com 2 blocos e TS2 direto: fechar e reabrir volta tudo como estava", () => {
     plano();
     const { unmount } = abrir();
-    ligarCluster("Top Set 1");
-    fireEvent.click(blocos("Top Set 1").getByRole("button", { name: "Remover bloco 3" }));
+    alternarChip();
+    fireEvent.click(blocos("Top Set 1").getByRole("button", { name: "Excluir bloco 3" }));
     preencherBlocos("Top Set 1", "16", [3, 3]);
-    clicar("Confirmar e ir para Top Set 2 (direto)");
+    clicar(voltarDireto("Top Set 2"));
     digitar(campo("Top Set 2 kg"), "15");
     digitar(campo("Top Set 2 reps"), "8");
     unmount();
 
     abrir();
-    expect(modo("Top Set 1").getByRole("button", { name: "Cluster" })).toHaveAttribute("aria-pressed", "true");
-    expect(modo("Top Set 2").getByRole("button", { name: "Direto" })).toHaveAttribute("aria-pressed", "true");
+    expect(emClusterNaTela("Top Set 1")).toBe(true);
+    expect(emClusterNaTela("Top Set 2")).toBe(false);
+    expect(chip()).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByLabelText(`Top Set 1 bloco 3 kg ${NOME}`)).toBeNull();
     expect([1, 2].map((n) => repsBloco("Top Set 1", n).value)).toEqual(["3", "3"]);
     expect(campo("Top Set 2 kg")).toHaveValue(15);
     expect(campo("Top Set 2 reps")).toHaveValue(8);
   });
 
-  it("C14 – registro antigo cluster1/cluster2 lido igual; o chip liga as 3 séries e o Back-off volta sozinho ao direto", () => {
+  it("C14 – registro antigo cluster1/cluster2 lido igual; o chip liga só a série atual (TS1, depois TS2)", () => {
     const antigo: Registro = {
       id: "a", data: "2025-01-10", sessao: ID, exercicio: "elevacao_lateral_cabo", tecnica: "RP",
       series: [
@@ -305,32 +311,25 @@ describe("Cluster por série (EF_02 seção 6)", { timeout: 15_000 }, () => {
     expect(volumeESeriesDoRegistro(lido)).toEqual({ volume: 256, series: 2 });
     expect(top1EmCluster(lido)).toBe(true);
 
-    const comChip = { ...base(), ...ativarCluster(base(), EX) };
-    expect(comChip.cluster).toEqual({ top1: true, top2: true, extra: true, serie4: false });
-    const backoffDireto = { ...comChip, ...alternarModoSerie(comChip, EX, "extra", null) };
-    expect(backoffDireto.cluster).toEqual({ top1: true, top2: true, extra: false, serie4: false });
+    const comChip = { ...base(), ...alternarCluster(base(), EX, null) };
+    expect(comChip.cluster).toEqual({ top1: true, top2: false, extra: false, serie4: false });
+    expect(chipClusterAtivo(comChip)).toBe(true);
+    const confirmado = { ...comChip, topSetConfirmed: true };
+    expect(chipClusterAtivo(confirmado)).toBe(false);
+    const top2 = { ...confirmado, ...alternarCluster(confirmado, EX, null) };
+    expect(top2.cluster).toEqual({ top1: true, top2: true, extra: false, serie4: false });
+    expect(top2.topSetConfirmed).toBe(true);
   });
 
-  it("C15 – \"?\" do Cluster Set abre e fecha com clique fora, Esc e X; foco volta; texto sem ordem", () => {
-    render(<><AjudaCluster /><p>fora</p></>);
-    const botao = screen.getByRole("button", { name: "O que é Cluster Set?" });
-    const abrirBalao = () => fireEvent.click(botao);
-
-    abrirBalao();
-    expect(screen.getByRole("note")).not.toHaveTextContent(ORDEM);
-    fireEvent.click(screen.getByText("fora"));
-    expect(screen.queryByRole("note")).toBeNull();
-
-    abrirBalao();
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByRole("note")).toBeNull();
-    expect(botao).toHaveFocus();
-
-    abrirBalao();
-    botao.blur();
-    fireEvent.click(within(screen.getByRole("note")).getByRole("button", { name: "Fechar ajuda" }));
-    expect(screen.queryByRole("note")).toBeNull();
-    expect(botao).toHaveFocus();
+  it("C15 – o texto do Cluster Set fica dentro do \"?\" das técnicas, sem ordem; não há \"O que é Cluster Set?\"", () => {
+    plano();
+    abrir();
+    alternarChip();
+    expect(screen.queryByRole("button", { name: "O que é Cluster Set?" })).toBeNull();
+    clicar("O que são as técnicas?");
+    const texto = within(screen.getByRole("note")).getByRole("region", { name: "Cluster Set" });
+    expect(texto).toHaveTextContent(/3\+3\+3 = 9 reps/);
+    expect(texto).not.toHaveTextContent(ORDEM);
   });
 
   it("C16 – CSV com TS1 em cluster (3 blocos) e TS2 direto: uma linha por bloco e coluna bloco no fim", () => {
@@ -359,39 +358,40 @@ describe("Cluster por série (EF_02 seção 6)", { timeout: 15_000 }, () => {
     expect(within(rotulo.parentElement!).getByRole("button", { name: "O que são as técnicas?" })).toBeInTheDocument();
   });
 
-  it("C18 – Bloco 3 vazio mostra o × visível (\"Remover bloco 3\", 40×40); clicar deixa 2 blocos", () => {
+  it("C18 – Bloco 3 vazio mostra \"× Excluir bloco\" visível (\"Excluir bloco 3\"); clicar deixa 2 blocos", () => {
     plano();
     abrir();
-    ligarCluster("Top Set 1");
-    const remover = blocos("Top Set 1").getByRole("button", { name: "Remover bloco 3" });
+    alternarChip();
+    const remover = blocos("Top Set 1").getByRole("button", { name: "Excluir bloco 3" });
     expect(remover).toBeVisible();
-    expect(remover).toHaveStyle({ minWidth: "40px", minHeight: "40px" });
+    expect(remover).toHaveTextContent("× Excluir bloco");
     fireEvent.click(remover);
     expect(screen.queryByLabelText(`Top Set 1 bloco 3 kg ${NOME}`)).toBeNull();
     expect(kgBloco("Top Set 1", 2)).toBeInTheDocument();
   });
 
-  it("C19 – Bloco 1 com 16 kg × 3 não tem ×; a série nunca fica com menos de 1 bloco", () => {
+  it("C19 – Bloco 1 com 16 kg × 3 não tem \"× Excluir bloco\"; a série nunca fica com menos de 1 bloco", () => {
     plano();
     abrir();
-    ligarCluster("Top Set 1");
+    alternarChip();
     preencherBlocos("Top Set 1", "16", [3]);
-    expect(blocos("Top Set 1").queryByRole("button", { name: "Remover bloco 1" })).toBeNull();
-    fireEvent.click(blocos("Top Set 1").getByRole("button", { name: "Remover bloco 3" }));
-    fireEvent.click(blocos("Top Set 1").getByRole("button", { name: "Remover bloco 2" }));
+    expect(blocos("Top Set 1").queryByRole("button", { name: "Excluir bloco 1" })).toBeNull();
+    fireEvent.click(blocos("Top Set 1").getByRole("button", { name: "Excluir bloco 3" }));
+    fireEvent.click(blocos("Top Set 1").getByRole("button", { name: "Excluir bloco 2" }));
     digitar(kgBloco("Top Set 1", 1), "");
     digitar(repsBloco("Top Set 1", 1), "");
-    expect(blocos("Top Set 1").queryByRole("button", { name: /Remover bloco/ })).toBeNull();
+    expect(blocos("Top Set 1").queryByRole("button", { name: /Excluir bloco/ })).toBeNull();
     expect(kgBloco("Top Set 1", 1)).toBeInTheDocument();
   });
 
-  it("C20 – \"Confirmar e fazer outro cluster (Top Set 2)\": TS1 gravado como top1 em cluster (144, 1 válida); TS2 abre em cluster com 3 blocos vazios", () => {
+  it("C20 – \"Confirmar e fazer outro cluster\": TS1 gravado como top1 em cluster (144, 1 válida); TS2 abre em cluster com 3 blocos vazios e o chip marcado", () => {
     plano();
     abrir();
-    ligarCluster("Top Set 1");
+    alternarChip();
     preencherBlocos("Top Set 1", "16", [3, 3, 3]);
-    clicar("Confirmar e fazer outro cluster (Top Set 2)");
-    expect(modo("Top Set 2").getByRole("button", { name: "Cluster" })).toHaveAttribute("aria-pressed", "true");
+    clicar(OUTRO_CLUSTER);
+    expect(emClusterNaTela("Top Set 2")).toBe(true);
+    expect(chip()).toHaveAttribute("aria-pressed", "true");
     expect([1, 2, 3].map((n) => kgBloco("Top Set 2", n).value)).toEqual(["", "", ""]);
     expect(screen.queryByLabelText(`Top Set 2 bloco 4 kg ${NOME}`)).toBeNull();
 
@@ -400,14 +400,14 @@ describe("Cluster por série (EF_02 seção 6)", { timeout: 15_000 }, () => {
     expect(volumeESeriesDoRegistro(salvo()!)).toEqual({ volume: 144, series: 1 });
   });
 
-  it("C21 – \"Confirmar e ir para Top Set 2 (direto)\": TS1 gravado em cluster (144, 1 válida); TS2 direto com a sugestão do último treino", () => {
+  it("C21 – \"Confirmar cluster e voltar para Top Set 2 (sem técnica)\": TS1 gravado em cluster (144, 1 válida); TS2 direto com a sugestão do último treino", () => {
     historico();
     plano();
     abrir();
-    ligarCluster("Top Set 1");
+    alternarChip();
     preencherBlocos("Top Set 1", "16", [3, 3, 3]);
-    clicar("Confirmar e ir para Top Set 2 (direto)");
-    expect(modo("Top Set 2").getByRole("button", { name: "Direto" })).toHaveAttribute("aria-pressed", "true");
+    clicar(voltarDireto("Top Set 2"));
+    expect(emClusterNaTela("Top Set 2")).toBe(false);
     expect(campo("Top Set 2 kg")).toHaveValue(15);
     expect(campo("Top Set 2 kg")).toHaveAttribute("data-suggestion", "true");
 
@@ -420,11 +420,11 @@ describe("Cluster por série (EF_02 seção 6)", { timeout: 15_000 }, () => {
   it("C22 – TS1 cluster 3+3+3 → outro cluster → TS2 3+2+2 → Back-off direto 14×10: 3 válidas, 396 kg·reps", () => {
     plano();
     abrir();
-    ligarCluster("Top Set 1");
+    alternarChip();
     preencherBlocos("Top Set 1", "16", [3, 3, 3]);
-    clicar("Confirmar e fazer outro cluster (Top Set 2)");
+    clicar(OUTRO_CLUSTER);
     preencherBlocos("Top Set 2", "16", [3, 2, 2]);
-    clicar("Confirmar e ir para Back-off (direto)");
+    clicar(voltarDireto("Back-off"));
     digitar(campo("Back-off kg"), "14");
     digitar(campo("Back-off reps"), "10");
     salvar();
@@ -434,9 +434,9 @@ describe("Cluster por série (EF_02 seção 6)", { timeout: 15_000 }, () => {
   it("C23 – TS1 em cluster, pular o TS2 e salvar com o Back-off: [series_nao_feitas] e o TS2 não é gravado", () => {
     plano();
     abrir();
-    ligarCluster("Top Set 1");
+    alternarChip();
     preencherBlocos("Top Set 1", "16", [3, 3, 3]);
-    clicar("Confirmar e ir para Top Set 2 (direto)");
+    clicar(voltarDireto("Top Set 2"));
     digitar(campo("Back-off kg"), "14");
     digitar(campo("Back-off reps"), "10");
     marcarEsforco();
@@ -519,25 +519,138 @@ describe("Cluster por série (EF_02 seção 6)", { timeout: 15_000 }, () => {
     expect(antes).toEqual(["16", "8"]);
   });
 
-  it("C29 – \"?\" do seletor de modo de uma série abre só o balão do Cluster Set, sem o Deload", () => {
+  it("C29 – TS1 em cluster, \"?\" das técnicas: o balão traz o Cluster Set e o Deload juntos; a série não tem \"?\" próprio", () => {
     plano();
     abrir();
-    fireEvent.click(modo("Top Set 1").getByRole("button", { name: "O que é Cluster Set?" }));
-    const balao = screen.getByRole("note");
-    expect(balao).toHaveTextContent(/3\+3\+3 = 9 reps/);
-    expect(balao).not.toHaveTextContent(/Deload/);
+    alternarChip();
+    clicar("O que são as técnicas?");
+    const balao = within(screen.getByRole("note"));
+    expect(balao.getByRole("region", { name: "Cluster Set" })).toHaveTextContent(/3\+3\+3 = 9 reps/);
+    expect(balao.getByRole("region", { name: "Deload" })).toBeInTheDocument();
+    expect(blocos("Top Set 1").queryByRole("button", { name: /\?$/ })).toBeNull();
   });
 
   it("C30 – TS2 com 14 kg × 3 digitado, voltar ao TS1 e \"Confirmar e fazer outro cluster\": o TS2 mantém o que tinha", () => {
     plano();
     abrir();
-    ligarCluster("Top Set 1");
+    alternarChip();
     preencherBlocos("Top Set 1", "16", [3, 3, 3]);
-    clicar("Confirmar e fazer outro cluster (Top Set 2)");
+    clicar(OUTRO_CLUSTER);
     preencherBlocos("Top Set 2", "14", [3]);
     clicar("Editar Top Set 1");
-    clicar("Confirmar e fazer outro cluster (Top Set 2)");
+    clicar(OUTRO_CLUSTER);
     expect(kgBloco("Top Set 2", 1)).toHaveValue(14);
     expect(repsBloco("Top Set 2", 1)).toHaveValue(3);
+  });
+
+  // ── Tarefa B.1: técnica num lugar só, blocos alinhados (R1, R15, R17, R18, R22) ──
+
+  it("C31 – ligar o chip Cluster Set: TS1 em cluster com 3 blocos, sem seletor de modo na série, chip marcado", () => {
+    plano();
+    abrir();
+    alternarChip();
+    expect(screen.getAllByLabelText(new RegExp(`^Top Set 1 bloco \\d+ kg ${NOME}$`))).toHaveLength(3);
+    expect(screen.queryByRole("group", { name: "Modo Top Set 1" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Direto" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cluster" })).toBeNull();
+    expect(chip()).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("C32 – no card em cluster há um só \"?\" de técnica (\"O que são as técnicas?\"), fora o do esforço", () => {
+    plano();
+    abrir();
+    alternarChip();
+    const ajudas = screen.getAllByRole("button", { name: /\?$/ }).map((b) => b.getAttribute("aria-label"));
+    const tecnica = ajudas.filter((nome) => nome !== "O que é RPE e RIR?");
+    expect(tecnica).toEqual(["O que são as técnicas?"]);
+  });
+
+  it("C33 – desligar o chip com 16 kg × 3 no Bloco 1: TS1 volta ao direto com a sugestão; religar devolve 16 × 3", () => {
+    historico();
+    plano();
+    abrir();
+    alternarChip();
+    digitar(kgBloco("Top Set 1", 1), "16");
+    digitar(repsBloco("Top Set 1", 1), "3");
+    alternarChip();
+    expect(emClusterNaTela("Top Set 1")).toBe(false);
+    expect(chip()).toHaveAttribute("aria-pressed", "false");
+    expect(campo("Top Set 1 kg")).toHaveValue(16);
+    expect(campo("Top Set 1 kg")).toHaveAttribute("data-suggestion", "true");
+    expect(campo("Top Set 1 reps")).toHaveValue(8);
+    alternarChip();
+    expect(kgBloco("Top Set 1", 1)).toHaveValue(16);
+    expect(repsBloco("Top Set 1", 1)).toHaveValue(3);
+  });
+
+  it("C34 – Bloco 1: rótulo e campos de peso e reps no mesmo bloco, com o mesmo componente da série direta", () => {
+    plano();
+    abrir();
+    const kgDireto = componente(campo("Top Set 1 kg"));
+    const repsDireto = componente(campo("Top Set 1 reps"));
+    alternarChip();
+    const bloco = within(blocos("Top Set 1").getByRole("group", { name: "Bloco 1" }));
+    expect(bloco.getByText("Bloco 1")).toBeInTheDocument();
+    const kg = bloco.getByLabelText(`Top Set 1 bloco 1 kg ${NOME}`);
+    const reps = bloco.getByLabelText(`Top Set 1 bloco 1 reps ${NOME}`);
+    expect(kgDireto).toBeDefined();
+    expect(componente(kg)).toBe(kgDireto);
+    expect(componente(reps)).toBe(repsDireto);
+  });
+
+  it("C35 – Bloco 3 vazio: \"× Excluir bloco\", aria-label \"Excluir bloco 3\", estilo do \"+ bloco\" e depois dos campos", () => {
+    plano();
+    abrir();
+    alternarChip();
+    const excluir = blocos("Top Set 1").getByRole("button", { name: "Excluir bloco 3" });
+    const mais = blocos("Top Set 1").getByRole("button", { name: "+ bloco" });
+    expect(excluir).toHaveTextContent(/^× Excluir bloco$/);
+    expect(componente(excluir)).toBeDefined();
+    expect(componente(excluir)).toBe(componente(mais));
+    for (const campoDoBloco of [kgBloco("Top Set 1", 3), repsBloco("Top Set 1", 3)]) {
+      expect(campoDoBloco.compareDocumentPosition(excluir) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it("C36 – TS1 em cluster 16 kg 3+3+3: \"Confirmar e fazer outro cluster\" e depois \"Confirmar cluster e voltar para Top Set 2 (sem técnica)\"", () => {
+    plano();
+    abrir();
+    alternarChip();
+    preencherBlocos("Top Set 1", "16", [3, 3, 3]);
+    const confirmacoes = screen.getAllByRole("button", { name: /^Confirmar/ }).map((b) => b.textContent);
+    expect(confirmacoes).toEqual([OUTRO_CLUSTER, voltarDireto("Top Set 2")]);
+  });
+
+  it("C37 – \"Confirmar cluster e voltar para Top Set 2 (sem técnica)\": TS1 gravado em cluster (144, 1 válida), TS2 direto com sugestão e chip desmarcado", () => {
+    historico();
+    plano();
+    abrir();
+    alternarChip();
+    preencherBlocos("Top Set 1", "16", [3, 3, 3]);
+    clicar(voltarDireto("Top Set 2"));
+    expect(emClusterNaTela("Top Set 2")).toBe(false);
+    expect(campo("Top Set 2 kg")).toHaveAttribute("data-suggestion", "true");
+    expect(chip()).toHaveAttribute("aria-pressed", "false");
+
+    salvar();
+    expect(seriesSalvas()[0]).toMatchObject({ tipo: "top1", kg: 16, reps: 9 });
+    expect(volumeESeriesDoRegistro(salvo()!)).toEqual({ volume: 144, series: 1 });
+  });
+
+  it("C38 – Esforço com o botão RPE/RIR no TS1 em cluster e no TS2 direto, no mesmo formato", () => {
+    plano();
+    abrir();
+    alternarChip();
+    preencherBlocos("Top Set 1", "16", [3, 3, 3]);
+    clicar(voltarDireto("Top Set 2"));
+    const formato = (serie: string) => {
+      const grupo = esforco(serie);
+      return {
+        trocar: grupo.getByRole("button", { name: "Trocar para RIR" }).tagName,
+        chips: grupo.getAllByRole("button", { name: /^RPE / }).length,
+      };
+    };
+    expect(formato("Top Set 1")).toEqual({ trocar: "BUTTON", chips: 5 });
+    expect(formato("Top Set 2")).toEqual(formato("Top Set 1"));
   });
 });

@@ -200,7 +200,7 @@ describe("RascunhoLocalStorage — Persistência de rascunho no localStorage (RG
       // Top Set 1
       fireEvent.change(screen.getByLabelText(/Top Set 1 bloco 1 kg/i), { target: { value: "80" } });
       fireEvent.change(screen.getByLabelText(/Top Set 1 bloco 1 reps/i), { target: { value: "5" } });
-      fireEvent.click(screen.getByText("Confirmar e fazer outro cluster (Top Set 2)"));
+      fireEvent.click(screen.getByText("Confirmar e fazer outro cluster"));
       // Top Set 2 (última série do plano)
       fireEvent.change(screen.getByLabelText(/Top Set 2 bloco 1 kg/i), { target: { value: "75" } });
       fireEvent.change(screen.getByLabelText(/Top Set 2 bloco 1 reps/i), { target: { value: "4" } });

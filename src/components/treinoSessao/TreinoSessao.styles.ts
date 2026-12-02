@@ -287,8 +287,9 @@ export const SerieRow = styled.div`
 export const SerieLabel = styled.span`
   font-size: 11px;
   color: #6b7280;
-  width: 44px;
+  min-width: 44px;
   flex-shrink: 0;
+  white-space: nowrap;
 `;
 
 interface InputBoxProps {
@@ -791,25 +792,6 @@ export const LinhaComAjuda = styled.div`
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 8px;
-`;
-
-export const ModoGrupo = styled.div`
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-`;
-
-export const ModoBtn = styled.button<{ $ativo: boolean }>`
-  && {
-    padding: 4px 10px;
-    border-radius: 999px;
-    border: 1px solid ${(p) => (p.$ativo ? "#2563eb" : "#d1d5db")};
-    background: ${(p) => (p.$ativo ? "#eff6ff" : "#ffffff")};
-    color: ${(p) => (p.$ativo ? "#1d4ed8" : "#6b7280")};
-    font-size: 11px;
-    font-weight: 600;
-    cursor: pointer;
-  }
 `;
 
 /** Seção de uma técnica dentro do balão "O que são as técnicas?". */

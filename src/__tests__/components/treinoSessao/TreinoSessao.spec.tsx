@@ -4,7 +4,7 @@
  *         tela de revisão, alterações não salvas.
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { renderComMensagens } from "../mensagens/helpers";
 import TreinoSessao from "../../../components/treinoSessao/TreinoSessao";
 import { marcarEsforco, STATUS_DE_RESULTADO } from "./helpers";
@@ -978,13 +978,13 @@ describe("TreinoSessao — Fluxo Saizen Top Set + Back-off", () => {
       expect(screen.queryByLabelText(/Top Set 2 kg/i)).not.toBeInTheDocument();
     });
 
-    it("o chip deixa o Top Set 1 em cluster no seletor de modo da série (R6)", () => {
+    it("o chip deixa o Top Set 1 (série atual) em cluster, sem seletor de modo na série (R1)", () => {
       renderFresh();
       selecionarSessao("Upper A");
       fireEvent.click(screen.getByRole("button", { name: "Cluster Set" }));
 
-      const modo = screen.getByRole("group", { name: "Modo Top Set 1" });
-      expect(within(modo).getByRole("button", { name: "Cluster" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("group", { name: /^Blocos Top Set 1/ })).toBeInTheDocument();
+      expect(screen.queryByRole("group", { name: "Modo Top Set 1" })).toBeNull();
       expect(screen.getByRole("button", { name: "Cluster Set" })).toHaveAttribute("aria-pressed", "true");
     });
 
@@ -1008,7 +1008,7 @@ describe("TreinoSessao — Fluxo Saizen Top Set + Back-off", () => {
       expect(screen.getByLabelText(/Bloco 6 kg/i)).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "+ bloco" })).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole("button", { name: "Remover bloco 6" }));
+      fireEvent.click(screen.getByRole("button", { name: "Excluir bloco 6" }));
       expect(screen.queryByLabelText(/Bloco 6 kg/i)).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "+ bloco" })).toBeInTheDocument();
     });
@@ -1030,7 +1030,7 @@ describe("TreinoSessao — Fluxo Saizen Top Set + Back-off", () => {
       renderFresh();
       selecionarSessao("Upper A");
       fireEvent.click(screen.getByRole("button", { name: "Cluster Set" }));
-      fireEvent.click(screen.getByText("Confirmar e fazer outro cluster (Top Set 2)"));
+      fireEvent.click(screen.getByText("Confirmar e fazer outro cluster"));
 
       expect(screen.getByText(/Preencha pelo menos um bloco/i)).toBeInTheDocument();
       expect(screen.queryByText("Editar Top Set 1")).not.toBeInTheDocument();
@@ -1042,7 +1042,7 @@ describe("TreinoSessao — Fluxo Saizen Top Set + Back-off", () => {
       fireEvent.click(screen.getByRole("button", { name: "Cluster Set" }));
 
       preencherBloco("Top Set 1", 1, "100", "5");
-      fireEvent.click(screen.getByText("Confirmar e fazer outro cluster (Top Set 2)"));
+      fireEvent.click(screen.getByText("Confirmar e fazer outro cluster"));
       preencherBloco("Top Set 2", 1, "90", "4");
       fireEvent.click(screen.getByText("Confirmar Top Set 2"));
 
@@ -1071,7 +1071,7 @@ describe("TreinoSessao — Fluxo Saizen Top Set + Back-off", () => {
       preencherBloco("Top Set 1", 1, "100", "3");
       preencherBloco("Top Set 1", 2, "100", "2");
       preencherBloco("Top Set 1", 3, "100", "2");
-      fireEvent.click(screen.getByText("Confirmar e fazer outro cluster (Top Set 2)"));
+      fireEvent.click(screen.getByText("Confirmar e fazer outro cluster"));
       // Top Set 2: 3 + 2
       preencherBloco("Top Set 2", 1, "95", "3");
       preencherBloco("Top Set 2", 2, "95", "2");
