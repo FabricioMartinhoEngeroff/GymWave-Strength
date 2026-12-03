@@ -16,6 +16,8 @@ interface BottomNavProps {
 
 const Nav = styled.nav`
   position: relative;
+  width: 100%;
+  box-sizing: border-box;
   height: 62px;
   background: #ffffff;
   border-top: 0.5px solid rgba(0, 0, 0, 0.08);

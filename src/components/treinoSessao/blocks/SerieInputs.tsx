@@ -1,4 +1,4 @@
-import { InputBox, InputSm, SerieLabel, SerieRow, SeriesGrid, Unit } from "../TreinoSessao.styles";
+import { InputBox, SerieLabel, SerieRow, SeriesGrid, Unit } from "../TreinoSessao.styles";
 
 interface SerieInputsProps {
   /** Prefixo dos aria-labels: "Top Set 1", "Série 2 bloco 3"… */
@@ -36,7 +36,7 @@ export function SerieInputs({ titulo, exercicio, kg, reps, onKg, onReps, sugesta
   );
   const repeticoes = (
     <>
-      <InputSm
+      <InputBox
         type="number"
         placeholder="reps"
         value={reps}

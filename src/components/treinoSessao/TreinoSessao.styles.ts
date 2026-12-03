@@ -11,6 +11,8 @@ export const Screen = styled.div`
 `;
 
 export const TopBar = styled.div`
+  width: 100%;
+  box-sizing: border-box;
   background: #ffffff;
   padding: 14px 16px 10px;
   border-bottom: 0.5px solid rgba(0, 0, 0, 0.08);
@@ -32,7 +34,16 @@ export const TopBarSub = styled.p`
   margin: 2px 0 0;
 `;
 
+/*
+ * Conteúdo da tela de registro. overflow-x: clip é só proteção (EF_02 RG31): se algo passar da
+ * largura, é cortado aqui e não vira rolagem lateral da tela. Diferente do hidden, o clip não deixa
+ * o foco num campo nem o scrollIntoView deslocarem a tela para o lado. A correção de verdade são
+ * os campos que encolhem (CampoSerie) e a linha que quebra (SerieRow).
+ */
 export const Content = styled.div`
+  width: 100%;
+  box-sizing: border-box;
+  overflow-x: clip;
   padding: 12px 14px 24px;
 `;
 
@@ -278,10 +289,15 @@ export const SeriesGrid = styled.div`
   margin-bottom: 4px;
 `;
 
+/** Linha de uma série ou bloco: os campos encolhem e, só se ainda faltar espaço, a linha quebra (RG31). */
 export const SerieRow = styled.div`
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   align-items: center;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 `;
 
 export const SerieLabel = styled.span`
@@ -297,8 +313,14 @@ interface InputBoxProps {
   $isSuggestion?: boolean;
 }
 
+/**
+ * Campo de peso e de reps (CampoSerie): o mesmo nas séries diretas e nos blocos do cluster, com a
+ * mesma largura relativa. Encolhe até caber (flex 1 1 0% e min-width 0), sem largura fixa (RG31).
+ */
 export const InputBox = styled.input<InputBoxProps>`
-  flex: 1;
+  flex: 1 1 0%;
+  width: 100%;
+  text-align: center;
   background: #f5f6fa;
   border: 0.5px solid ${(p) => (p.$invalid ? "#ef4444" : p.$isSuggestion ? "#93c5fd" : "rgba(0,0,0,0.08)")};
   border-radius: 10px;
@@ -306,28 +328,6 @@ export const InputBox = styled.input<InputBoxProps>`
   font-size: 16px;
   color: ${(p) => (p.$isSuggestion ? "#2563eb" : "#111827")};
   min-width: 0;
-  box-sizing: border-box;
-  outline: ${(p) => (p.$invalid ? "2px solid #fca5a5" : "none")};
-  &:focus {
-    outline: none;
-    border-color: #2563eb;
-    color: #111827;
-  }
-  &::placeholder {
-    color: #d1d5db;
-  }
-`;
-
-export const InputSm = styled.input<InputBoxProps>`
-  width: 62px;
-  flex-shrink: 0;
-  background: #f5f6fa;
-  border: 0.5px solid ${(p) => (p.$invalid ? "#ef4444" : p.$isSuggestion ? "#93c5fd" : "rgba(0,0,0,0.08)")};
-  border-radius: 10px;
-  padding: 13px 8px;
-  font-size: 16px;
-  color: ${(p) => (p.$isSuggestion ? "#2563eb" : "#111827")};
-  text-align: center;
   box-sizing: border-box;
   outline: ${(p) => (p.$invalid ? "2px solid #fca5a5" : "none")};
   &:focus {

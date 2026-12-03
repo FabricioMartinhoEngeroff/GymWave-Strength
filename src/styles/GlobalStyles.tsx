@@ -27,6 +27,7 @@ export const Container = styled.div`
   box-shadow: 0 0 15px rgba(0,0,0,0.1);
   width: 100%;
   max-width: 480px;
+  box-sizing: border-box;
 
   @media (max-width: 600px) {
     padding: 24px;

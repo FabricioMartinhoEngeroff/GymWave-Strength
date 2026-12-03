@@ -1,7 +1,7 @@
 import styled from "styled-components";
 
 export const CardContainer = styled.section`
-  width: 100vw; /* Força o preenchimento da tela */
+  width: 100%;
   max-width: 100%;
   margin: 0;
   padding: 24px;

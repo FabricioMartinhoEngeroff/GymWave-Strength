@@ -180,6 +180,13 @@ Qualquer usuário autenticado possui acesso completo a esta tela.
   - O aviso mostra **todas** as reps da sequência (ex.: 11 → 10 → 9 → 8 em 4 treinos).
   - É só informação: não altera campo, não ativa o Deload e não bloqueia nada. Implementação: `detectarRegressao` em `utils/esforco.ts`, ao lado de `detectarFadiga`.
 
+- **RG31** – **Layout sem rolagem horizontal (Tarefa B.2, 2026-12-03):** nenhuma tela tem rolagem lateral em **360, 390 e 412 px** de largura; a tela de login é a referência.
+  - **Casca do app:** cabeçalho azul, conteúdo e rodapé de navegação ocupam **100% da largura** do pai, com `box-sizing: border-box`, sem `width: 100vw` e sem faixa vazia na lateral. A casca fica presa à janela (`position: fixed; inset: 0`), sem depender do padding do `body`.
+  - **Campos de série:** peso e reps usam **o mesmo componente** (`InputBox`, o CampoSerie) nas séries diretas e nos blocos do cluster, com a mesma largura relativa: `flex: 1 1 0%`, `min-width: 0`, `width: 100%`, sem largura fixa em px.
+  - **Linha da série ou do bloco** (`SerieRow`): `display: flex` com `flex-wrap: wrap`. Os campos encolhem primeiro; só se ainda faltar espaço a linha quebra, sem sair do card. Visual mantido: "Bloco 1" numa linha, Peso e Reps lado a lado quando cabe, "+ bloco" e "× Excluir bloco" do mesmo tamanho.
+  - **Proteção:** o conteúdo da tela de registro usa `overflow-x: clip` (não `hidden` no `body`/`html`), para que o foco num campo ou o `scrollIntoView` não desloquem a tela para o lado.
+  - **Testes:** L1 a L6 em `layoutSemRolagem.spec.tsx`. Verificação manual no DevTools (modo celular): `document.documentElement.scrollWidth <= window.innerWidth` dá `true` em 360, 390 e 412 px.
+
 ---
 
 ## 4. Tela

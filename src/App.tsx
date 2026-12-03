@@ -12,11 +12,18 @@ import { ErrorBoundary } from "./components/mensagens/ErrorBoundary";
 import { mensagens } from "./components/mensagens/mensagens";
 import { useAuth } from "./components/login/context/useAuth";
 
+/*
+ * Casca do app presa à janela (position: fixed + inset: 0): ocupa 100% da largura visível sem
+ * depender do padding do body nem do 100vw, que somados passavam da tela no celular (EF_02 RG31).
+ */
 const Shell = styled.div`
+  position: fixed;
+  inset: 0;
   display: flex;
   flex-direction: column;
-  width: 100vw;
+  width: 100%;
   height: 100dvh;
+  box-sizing: border-box;
   overflow: hidden;
   background: #f5f6fa;
 `;
@@ -27,6 +34,8 @@ const TopBar = styled.header`
   justify-content: space-between;
   padding: 0 16px;
   height: 40px;
+  width: 100%;
+  box-sizing: border-box;
   background: #1e40af;
   flex-shrink: 0;
 `;
@@ -55,6 +64,9 @@ const LogoutBtn = styled.button`
 
 const TabContent = styled.div`
   flex: 1;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   overflow: hidden;
   position: relative;
 `;
